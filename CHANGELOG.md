@@ -5,6 +5,12 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** fica em 0 até a app estar estável (1.0.0).
 
+## [0.3.1] — 2026-11-03
+### Corrigido
+- Atualizar deixava a versão antiga a correr: o `install.sh` agora reinicia o Searchlight sozinho.
+### Adicionado
+- `searchlight --quit` para fechar a instância que está a correr.
+
 ## [0.3.0] — 2026-11-03
 ### Adicionado
 - Painel de definições (engrenagem na caixa, ou escrever "definições"): opacidade, escurecer o fundo,

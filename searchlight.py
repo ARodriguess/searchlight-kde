@@ -6,6 +6,7 @@ Uso:
   searchlight            abre/fecha a janela (se já estiver a correr, alterna)
   searchlight --daemon   arranca escondido (para o arranque automático)
   searchlight --version  mostra a versão
+  searchlight --quit     fecha o Searchlight que estiver a correr
 
 Pesquisa:
   texto      apps, ficheiros (Baloo) e pesquisa na web
@@ -502,14 +503,17 @@ def main():
         print(f"searchlight-kde {VERSION}")
         return 0
     daemon = "--daemon" in sys.argv
+    quit_cmd = "--quit" in sys.argv
 
-    # instância única: se já estiver a correr, manda alternar e sai
+    # instância única: se já estiver a correr, manda alternar (ou sair) e termina
     sock = QLocalSocket()
     sock.connectToServer(SOCKET_NAME)
     if sock.waitForConnected(300):
-        sock.write(b"toggle")
+        sock.write(b"quit" if quit_cmd else b"toggle")
         sock.waitForBytesWritten(300)
         return 0
+    if quit_cmd:
+        return 0  # não estava a correr
 
     QGuiApplication.setDesktopFileName("searchlight")
     app = QGuiApplication(sys.argv)
@@ -561,8 +565,11 @@ def main():
     def on_conn():
         c = server.nextPendingConnection()
         c.waitForReadyRead(300)
-        if bytes(c.readAll()).strip() == b"toggle":
+        cmd = bytes(c.readAll()).strip()
+        if cmd == b"toggle":
             win.toggle()
+        elif cmd == b"quit":
+            QTimer.singleShot(0, app.quit)
         c.disconnectFromServer()
 
     server.newConnection.connect(on_conn)

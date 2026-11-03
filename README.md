@@ -28,7 +28,7 @@ o escurecimento do fundo, a largura, a posição, os cantos e o tema. Aplica na 
 Esc fecha o painel de definições.
 
 Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app depois com
-`pkill -f searchlight.py; searchlight --daemon &`):
+`searchlight --quit; searchlight --daemon &`):
 
 | opção | o quê |
 |---|---|

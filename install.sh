@@ -34,10 +34,17 @@ OnlyShowIn=KDE;
 X-KDE-autostart-phase=2
 EOF
 
+# reiniciar o Searchlight que estiver a correr, para carregar a versão nova
+"$HOME/.local/bin/searchlight" --quit 2>/dev/null || true
+pkill -f "$HOME/.local/bin/searchlight" 2>/dev/null || true   # versões < 0.3.1 não conhecem --quit
+pkill -f "$DEST/searchlight.py" 2>/dev/null || true
+sleep 0.5
+nohup "$HOME/.local/bin/searchlight" --daemon >/dev/null 2>&1 &
+
 echo
-echo "Searchlight $(cat "$SRC/VERSION") instalado."
+echo "Searchlight $(cat "$SRC/VERSION") instalado e a correr."
 echo "Se ainda não tiveres o atalho, define-o:"
 echo "  Definições do Sistema → Teclado → Atalhos → Adicionar novo → Comando"
 echo "  Comando: $HOME/.local/bin/searchlight"
 echo
-echo "Para (re)arrancar já:  pkill -f searchlight.py; searchlight --daemon &"
+echo "Para reiniciar à mão:  searchlight --quit; searchlight --daemon &"
