@@ -1,0 +1,29 @@
+# Changelog
+
+Versões no formato MAJOR.MINOR.PATCH:
+- **MINOR** sobe quando há funcionalidades novas;
+- **PATCH** sobe com correções;
+- **MAJOR** fica em 0 até a app estar estável (1.0.0).
+
+## [0.3.0] — 2026-11-03
+### Adicionado
+- Painel de definições (engrenagem na caixa, ou escrever "definições"): opacidade, escurecer o fundo,
+  largura, distância ao topo, cantos, tema escuro, desfoque e pesquisa de ficheiros. Aplica na hora.
+- Fundo escurecido por trás da caixa (opção `dim`), com animação ao abrir.
+- Clicar fora da caixa fecha o Searchlight.
+- Versão visível no painel de definições e em `searchlight --version`.
+### Alterado
+- A janela cobre o ecrã; o desfoque fica só atrás da caixa.
+- Ícones com alternativas, para funcionar com temas Adwaita e Breeze.
+
+## [0.2.0] — 2026-11-03
+### Corrigido
+- A janela já não salta para cima e para baixo enquanto se escreve (altura fixa).
+### Adicionado
+- Opção `max_visible_rows`.
+
+## [0.1.0] — 2026-11-02
+### Adicionado
+- Primeira versão: caixa centrada e translúcida com desfoque do KWin.
+- Pesquisa de apps (ordenadas pelo uso), ficheiros (Baloo), calculadora, `>comando` e pesquisa na web.
+- Instância única com alternar por atalho; arranque automático com a sessão do Plasma.
