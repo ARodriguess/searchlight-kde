@@ -5,6 +5,12 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** fica em 0 até a app estar estável (1.0.0).
 
+## [0.4.1] — 2026-11-04
+### Corrigido
+- Escrever no ambiente de trabalho não abria o Searchlight no Plasma 6.8: o Plasma passou a enviar o
+  texto por `org.freedesktop.Application.ActivateAction("Query", …)` em `/org/kde/krunner`,
+  que agora também é respondido.
+
 ## [0.4.0] — 2026-11-04
 ### Adicionado
 - Opção "Substituir o KRunner": o Searchlight fica com o serviço D-Bus `org.kde.krunner`,

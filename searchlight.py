@@ -348,9 +348,51 @@ class KRunnerBridge(QObject):
         self._open(term)
 
 
+def _plain(v):
+    """Desembrulha QDBusVariant / listas vindas do D-Bus."""
+    if hasattr(v, "variant"):
+        v = v.variant()
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
+@ClassInfo({"D-Bus Interface": "org.freedesktop.Application"})
+class KRunnerAppBridge(QObject):
+    """O Plasma 6.8 envia o que se escreve no ambiente de trabalho por
+    org.freedesktop.Application.ActivateAction("Query", [texto]) em /org/kde/krunner."""
+
+    def __init__(self, bridge):
+        super().__init__()
+        self.bridge = bridge
+
+    @Slot("QVariantMap")
+    def Activate(self, platform_data):
+        self.bridge.display()
+
+    @Slot("QStringList", "QVariantMap")
+    def Open(self, uris, platform_data):
+        self.bridge.display()
+
+    @Slot(str, "QVariantList", "QVariantMap")
+    def ActivateAction(self, action, params, platform_data):
+        args = _plain(params) or []
+        term = str(args[0]) if args else ""
+        if action.lower() in ("query", "runcommand"):
+            self.bridge.query(term)
+        elif action.lower() in ("runclipboard", "displaywithclipboardcontents"):
+            self.bridge.displayWithClipboardContents()
+        else:
+            self.bridge.display()
+
+
+KRUNNER_APP_PATH = "/org/kde/krunner"
+
+
 class KRunnerReplacement:
     def __init__(self, bridge):
         self.bridge = bridge
+        self.app_bridge = KRunnerAppBridge(bridge)
         self.active = False
         self.status = "Desligado"
 
@@ -363,11 +405,14 @@ class KRunnerReplacement:
             return
         bus.registerObject(KRUNNER_PATH, self.bridge,
                            QDBusConnection.RegisterOption.ExportAllSlots)
+        bus.registerObject(KRUNNER_APP_PATH, self.app_bridge,
+                           QDBusConnection.RegisterOption.ExportAllSlots)
         if bus.registerService(KRUNNER_SERVICE):
             self.active = True
             self.status = "Ativo: escrever no ambiente de trabalho abre o Searchlight"
         else:
             bus.unregisterObject(KRUNNER_PATH)
+            bus.unregisterObject(KRUNNER_APP_PATH)
             self.status = "O KRunner está a correr: desativa-o (ver README) e volta a ligar"
             print("searchlight: não foi possível ficar com org.kde.krunner "
                   "(o KRunner está a correr?)", file=sys.stderr)
@@ -379,6 +424,7 @@ class KRunnerReplacement:
         bus = QDBusConnection.sessionBus()
         bus.unregisterService(KRUNNER_SERVICE)
         bus.unregisterObject(KRUNNER_PATH)
+        bus.unregisterObject(KRUNNER_APP_PATH)
         self.active = False
         self.status = "Desligado"
 
