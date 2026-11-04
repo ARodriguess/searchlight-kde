@@ -33,8 +33,9 @@ from pathlib import Path
 # bibliotecas do KDE; via XWayland dá para fazer as duas coisas.
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import (QObject, Property, QSize, QTimer, QUrl, Signal,
-                            Slot)
+from PySide6.QtCore import (ClassInfo, QObject, Property, QSize, QTimer, QUrl,
+                            Signal, Slot)
+from PySide6.QtDBus import QDBusConnection
 from PySide6.QtGui import QGuiApplication, QIcon, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
@@ -63,6 +64,7 @@ DEFAULT_CONFIG = {
     "blur": True,               # desfoque do KWin por trás da janela
     "file_search": True,        # usar o Baloo para ficheiros
     "web_search": "https://duckduckgo.com/?q={}",
+    "replace_krunner": False,   # responder no lugar do KRunner (escrever no ambiente de trabalho)
 }
 
 
@@ -309,6 +311,78 @@ class X11Blur:
         self.x.XFlush(self.dpy)
 
 
+# ---------------------------------------------------------------- substituir o KRunner
+
+KRUNNER_SERVICE = "org.kde.krunner"
+KRUNNER_PATH = "/App"
+
+
+@ClassInfo({"D-Bus Interface": "org.kde.krunner.App"})
+class KRunnerBridge(QObject):
+    """Implementa a interface D-Bus do KRunner. O Plasma chama query(texto)
+    quando se escreve no ambiente de trabalho; Alt+Espaço e afins chamam display()."""
+
+    def __init__(self, open_fn, toggle_fn):
+        super().__init__()
+        self._open = open_fn
+        self._toggle = toggle_fn
+
+    @Slot(str)
+    def query(self, term):
+        self._open(term)
+
+    @Slot()
+    def display(self):
+        self._open("")
+
+    @Slot()
+    def toggleDisplay(self):
+        self._toggle()
+
+    @Slot()
+    def displayWithClipboardContents(self):
+        self._open(QGuiApplication.clipboard().text().strip())
+
+    @Slot(str, str)
+    def querySingleRunner(self, runner, term):
+        self._open(term)
+
+
+class KRunnerReplacement:
+    def __init__(self, bridge):
+        self.bridge = bridge
+        self.active = False
+        self.status = "Desligado"
+
+    def enable(self):
+        if self.active:
+            return
+        bus = QDBusConnection.sessionBus()
+        if not bus.isConnected():
+            self.status = "Sem ligação ao D-Bus"
+            return
+        bus.registerObject(KRUNNER_PATH, self.bridge,
+                           QDBusConnection.RegisterOption.ExportAllSlots)
+        if bus.registerService(KRUNNER_SERVICE):
+            self.active = True
+            self.status = "Ativo: escrever no ambiente de trabalho abre o Searchlight"
+        else:
+            bus.unregisterObject(KRUNNER_PATH)
+            self.status = "O KRunner está a correr: desativa-o (ver README) e volta a ligar"
+            print("searchlight: não foi possível ficar com org.kde.krunner "
+                  "(o KRunner está a correr?)", file=sys.stderr)
+
+    def disable(self):
+        if not self.active:
+            self.status = "Desligado"
+            return
+        bus = QDBusConnection.sessionBus()
+        bus.unregisterService(KRUNNER_SERVICE)
+        bus.unregisterObject(KRUNNER_PATH)
+        self.active = False
+        self.status = "Desligado"
+
+
 # ---------------------------------------------------------------- backend
 
 class Backend(QObject):
@@ -317,6 +391,7 @@ class Backend(QObject):
     hideRequested = Signal()
     settingsRequested = Signal()
     configChanged = Signal()
+    krunnerStatusChanged = Signal()
 
     def __init__(self, cfg):
         super().__init__()
@@ -335,6 +410,7 @@ class Backend(QObject):
         self.reload_timer = QTimer(interval=300_000)
         self.reload_timer.timeout.connect(lambda: setattr(self, "apps", load_apps()))
         self.reload_timer.start()
+        self.krunner_status = "Desligado"
         self.save_timer = QTimer(singleShot=True, interval=400)
         self.save_timer.timeout.connect(lambda: save_config(self.cfg))
 
@@ -352,6 +428,11 @@ class Backend(QObject):
     @Property(str, constant=True)
     def version(self):
         return VERSION
+
+    def _get_krunner_status(self):
+        return self.krunner_status
+
+    krunnerStatus = Property(str, _get_krunner_status, notify=krunnerStatusChanged)
 
     @Slot(str, "QVariant")
     def setConfig(self, key, value):
@@ -557,6 +638,24 @@ def main():
             sig.connect(later)
     win.visibleChanged.connect(lambda v: v and QTimer.singleShot(30, update_blur))
     backend.configChanged.connect(later)
+
+    # ---- substituir o KRunner (opcional)
+    def open_with(term):
+        win.openWith(term)
+
+    replacement = KRunnerReplacement(KRunnerBridge(open_with, lambda: win.toggle()))
+
+    def sync_krunner(*_):
+        if cfg.get("replace_krunner"):
+            replacement.enable()
+        else:
+            replacement.disable()
+        if backend.krunner_status != replacement.status:
+            backend.krunner_status = replacement.status
+            backend.krunnerStatusChanged.emit()
+
+    sync_krunner()
+    backend.configChanged.connect(sync_krunner)
 
     server = QLocalServer()
     QLocalServer.removeServer(SOCKET_NAME)

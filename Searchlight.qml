@@ -22,21 +22,29 @@ Window {
 
     function toggle() {
         if (visible) { hide(); return }
-        const s = screen
-        x = s.virtualX
-        y = s.virtualY
-        width = s.width
-        height = s.height
+        openWith("")
+    }
+
+    // abre já com texto (usado quando se escreve no ambiente de trabalho)
+    function openWith(text) {
+        if (!visible) {
+            const s = screen
+            x = s.virtualX
+            y = s.virtualY
+            width = s.width
+            height = s.height
+            dimLayer.opacity = 0
+            show()
+            fadeIn.restart()
+        }
         settingsOpen = false
-        input.text = ""
-        backend.search("")
+        input.text = text
+        input.cursorPosition = text.length
+        backend.search(text)
         list.currentIndex = 0
-        dimLayer.opacity = 0
-        show()
         raise()
         requestActivate()
         input.forceActiveFocus()
-        fadeIn.restart()
     }
 
     onActiveChanged: if (!active && visible) hide()
@@ -305,6 +313,15 @@ Window {
                 SlSwitch { label: "Tema escuro"; key: "dark" }
                 SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
                 SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
+                SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
+                Text {
+                    width: parent.width
+                    visible: !!win.cfg.replace_krunner
+                    text: backend.krunnerStatus
+                    color: win.fgDim
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight

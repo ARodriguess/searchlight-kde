@@ -5,6 +5,12 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** fica em 0 até a app estar estável (1.0.0).
 
+## [0.4.0] — 2026-11-04
+### Adicionado
+- Opção "Substituir o KRunner": o Searchlight fica com o serviço D-Bus `org.kde.krunner`,
+  por isso escrever no ambiente de trabalho (sem janelas em foco) abre o Searchlight já com o texto.
+- Estado da substituição visível no painel de definições.
+
 ## [0.3.1] — 2026-11-03
 ### Corrigido
 - Atualizar deixava a versão antiga a correr: o `install.sh` agora reinicia o Searchlight sozinho.

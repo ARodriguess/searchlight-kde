@@ -22,6 +22,26 @@ sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
 
 Teclas: ↑/↓ ou Tab para escolher, Enter para abrir, Esc para fechar. Fecha também ao clicar fora da caixa.
 
+## Escrever no ambiente de trabalho (substituir o KRunner)
+Quando não há nenhuma janela em foco e escreves, o Plasma envia o texto ao KRunner por D-Bus.
+Com esta opção, quem responde é o Searchlight.
+
+1. Desligar e bloquear o KRunner (para não ficar com o serviço antes do Searchlight):
+   ```
+   systemctl --user list-unit-files | grep -i krunner   # confirma o nome (normalmente plasma-krunner.service)
+   systemctl --user mask --now plasma-krunner.service
+   pkill krunner
+   ```
+2. Manter ligada a opção do Plasma que envia o que se escreve no ambiente de trabalho:
+   ```
+   kwriteconfig6 --file krunnerrc --group General --key ActivateWhenTypingOnDesktop true
+   ```
+3. No Searchlight: engrenagem → **Substituir o KRunner**. O estado aparece por baixo do interruptor.
+4. Em Definições → Atalhos → KRunner, tira os atalhos Alt+Espaço / Alt+F2 (ou dá-os ao Searchlight).
+
+Para voltar ao KRunner: desliga a opção no Searchlight e corre
+`systemctl --user unmask plasma-krunner.service`.
+
 ## Configurar
 Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar a opacidade,
 o escurecimento do fundo, a largura, a posição, os cantos e o tema. Aplica na hora e fica gravado.
@@ -43,6 +63,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `max_results` | número máximo de apps |
 | `file_search` | pesquisar ficheiros no Baloo |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
+| `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
 
 O aspeto está todo em `~/.local/share/searchlight/app/Searchlight.qml`, se quiseres mexer.
 
