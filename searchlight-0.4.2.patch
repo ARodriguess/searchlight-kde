@@ -1,0 +1,81 @@
+From dd22b464b2ae2d621ea2d210a1e03ba1e7254794 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Andr=C3=A9=20Rodrigues?= <andrefgr16@gmail.com>
+Date: Sat, 5 Dec 2026 23:43:14 +0000
+Subject: [PATCH] =?UTF-8?q?Searchlight=200.4.2:=20a=20sele=C3=A7=C3=A3o=20?=
+ =?UTF-8?q?s=C3=B3=20segue=20o=20rato=20quando=20ele=20se=20mexe?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md    |  5 +++++
+ Searchlight.qml | 14 +++++++++++++-
+ VERSION         |  2 +-
+ 3 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6aa4836..3d21dee 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,11 @@ Versões no formato MAJOR.MINOR.PATCH:
+ - **PATCH** sobe com correções;
+ - **MAJOR** fica em 0 até a app estar estável (1.0.0).
+ 
++## [0.4.2] — 2026-12-05
++### Corrigido
++- Ao abrir com o rato parado sobre a zona dos resultados, a opção por baixo do rato ficava
++  selecionada em vez da primeira. Agora o rato só muda a seleção quando se mexe.
++
+ ## [0.4.1] — 2026-11-04
+ ### Corrigido
+ - Escrever no ambiente de trabalho não abria o Searchlight no Plasma 6.8: o Plasma passou a enviar o
+diff --git a/Searchlight.qml b/Searchlight.qml
+index b21248d..b5595f9 100644
+--- a/Searchlight.qml
++++ b/Searchlight.qml
+@@ -14,6 +14,9 @@ Window {
+     readonly property int maxRows: cfg.max_visible_rows || 9
+     readonly property int rowHeight: 52
+     property bool settingsOpen: false
++    // última posição conhecida do rato (coordenadas da janela); null ao abrir.
++    // Serve para distinguir "o rato mexeu-se" de "a lista mudou por baixo do rato parado".
++    property var lastMouse: null
+ 
+     visible: false
+     color: "transparent"
+@@ -42,6 +45,7 @@ Window {
+         input.cursorPosition = text.length
+         backend.search(text)
+         list.currentIndex = 0
++        lastMouse = null
+         raise()
+         requestActivate()
+         input.forceActiveFocus()
+@@ -364,7 +368,15 @@ Window {
+                     MouseArea {
+                         anchors.fill: parent
+                         hoverEnabled: true
+-                        onEntered: list.currentIndex = index
++                        // só segue o rato quando ele se mexe de verdade; se os resultados
++                        // aparecem por baixo do rato parado, fica selecionada a primeira opção
++                        onPositionChanged: (m) => {
++                            const p = mapToItem(null, m.x, m.y)
++                            const last = win.lastMouse
++                            win.lastMouse = Qt.point(p.x, p.y)
++                            if (last !== null && (last.x !== p.x || last.y !== p.y))
++                                list.currentIndex = index
++                        }
+                         onClicked: backend.activate(index)
+                     }
+ 
+diff --git a/VERSION b/VERSION
+index 267577d..2b7c5ae 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-0.4.1
++0.4.2
+-- 
+2.56.1
+
