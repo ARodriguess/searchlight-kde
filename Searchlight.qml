@@ -14,6 +14,9 @@ Window {
     readonly property int maxRows: cfg.max_visible_rows || 9
     readonly property int rowHeight: 52
     property bool settingsOpen: false
+    // última posição conhecida do rato (coordenadas da janela); null ao abrir.
+    // Serve para distinguir "o rato mexeu-se" de "a lista mudou por baixo do rato parado".
+    property var lastMouse: null
 
     visible: false
     color: "transparent"
@@ -42,6 +45,7 @@ Window {
         input.cursorPosition = text.length
         backend.search(text)
         list.currentIndex = 0
+        lastMouse = null
         raise()
         requestActivate()
         input.forceActiveFocus()
@@ -364,7 +368,15 @@ Window {
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        onEntered: list.currentIndex = index
+                        // só segue o rato quando ele se mexe de verdade; se os resultados
+                        // aparecem por baixo do rato parado, fica selecionada a primeira opção
+                        onPositionChanged: (m) => {
+                            const p = mapToItem(null, m.x, m.y)
+                            const last = win.lastMouse
+                            win.lastMouse = Qt.point(p.x, p.y)
+                            if (last !== null && (last.x !== p.x || last.y !== p.y))
+                                list.currentIndex = index
+                        }
                         onClicked: backend.activate(index)
                     }
 

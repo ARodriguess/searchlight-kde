@@ -5,6 +5,11 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** fica em 0 até a app estar estável (1.0.0).
 
+## [0.4.2] — 2026-12-05
+### Corrigido
+- Ao abrir com o rato parado sobre a zona dos resultados, a opção por baixo do rato ficava
+  selecionada em vez da primeira. Agora o rato só muda a seleção quando se mexe.
+
 ## [0.4.1] — 2026-11-04
 ### Corrigido
 - Escrever no ambiente de trabalho não abria o Searchlight no Plasma 6.8: o Plasma passou a enviar o
