@@ -20,7 +20,8 @@ Depois: **Definições do Sistema → Teclado → Atalhos → Adicionar novo →
 sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
 
 ## O que pesquisa
-- **Apps** — ordena por relevância e pelas que usas mais
+- **Apps** — ordena por relevância e pelas que usas mais; uma app acabada de instalar aparece logo,
+  e é sugerida da primeira vez que abres o Searchlight com a caixa vazia
 - **Ficheiros** — através do Baloo (a partir de 3 letras)
 - **Contas** — `2*(3+4)`, `sqrt(2)`, `15%4`; Enter copia o resultado
 - **Comandos** — `>comando` corre-o na shell
@@ -70,6 +71,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `blur` | desfoque do KWin por trás |
 | `max_results` | número máximo de apps |
 | `file_search` | pesquisar ficheiros no Baloo |
+| `suggest_new_apps` | sugerir as apps acabadas de instalar ao abrir |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
 | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
 
@@ -80,6 +82,7 @@ mexer é preciso voltar a correr o `install.sh`.
 - `src/main.rs` — arranque, instância única, `--quit`/`--version`
 - `src/backend.rs` — objeto `Backend` usado pelo QML (pesquisa, ativar, definições, desfoque)
 - `src/apps.rs` — leitura dos `.desktop` e pontuação
+- `src/newapps.rs` — apps novas por sugerir (`~/.local/share/searchlight/apps.json`)
 - `src/calc.rs` — calculadora (com testes: `cargo test`)
 - `src/krunner.rs` — substituição do KRunner por D-Bus (zbus)
 - `src/corners.rs` — raio do efeito Rounded Corners do KWin

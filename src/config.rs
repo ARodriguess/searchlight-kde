@@ -44,6 +44,7 @@ pub fn defaults() -> Config {
         "follow_corners": true,     // usar o raio do efeito Rounded Corners do KWin, se estiver ativo
         "blur": true,               // desfoque do KWin por trás da caixa
         "file_search": true,        // usar o Baloo para ficheiros
+        "suggest_new_apps": true,   // sugerir apps acabadas de instalar ao abrir
         "web_search": "https://duckduckgo.com/?q={}",
         "replace_krunner": false    // responder no lugar do KRunner
     });

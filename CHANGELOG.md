@@ -5,6 +5,15 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.1.0] — 2026-12-18
+### Adicionado
+- As apps aparecem no Searchlight logo depois de instaladas (e desaparecem logo depois de removidas):
+  as pastas de aplicações são vigiadas e a lista é relida assim que a instalação termina, em vez de
+  esperar até 5 minutos.
+- Sugestão de apps novas: ao abrir o Searchlight pela primeira vez depois de instalar uma app, ela aparece
+  como sugestão ("Nova aplicação") com a caixa vazia. Funciona também com apps instaladas com o
+  Searchlight desligado. Opção "Sugerir aplicações novas" (`suggest_new_apps`), ligada por omissão.
+
 ## [1.0.0] — 2026-12-18
 ### Alterado
 - Reescrito em Rust (CXX-Qt + QML) em vez de Python/PySide6: arranque mais rápido (sem os ~230 ms

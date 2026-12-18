@@ -32,6 +32,9 @@ pub mod qobject {
         fn set_config(self: Pin<&mut Backend>, key: &QString, json: &QString);
 
         #[qinvokable]
+        fn closed(self: Pin<&mut Backend>);
+
+        #[qinvokable]
         #[cxx_name = "refreshCorners"]
         fn refresh_corners(self: Pin<&mut Backend>);
 
@@ -74,6 +77,7 @@ pub mod qobject {
 use crate::apps::{self, App};
 use crate::blur::Blur;
 use crate::config::{self, Config};
+use crate::newapps::NewApps;
 use crate::{calc, corners, krunner, launch};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -85,7 +89,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 const GEAR_ICON: (&str, &str) = ("configure", "preferences-system");
@@ -143,6 +147,10 @@ pub struct BackendRust {
     cfg: Config,
     items: Vec<Item>,
     apps: Arc<Vec<App>>,
+    new_apps: NewApps,
+    shown_new: bool,
+    query: String,
+    watcher: Option<notify::RecommendedWatcher>,
     usage: HashMap<String, i64>,
     baloo: Option<PathBuf>,
     search_gen: Arc<AtomicU64>,
@@ -159,6 +167,8 @@ impl Default for BackendRust {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        let apps = apps::load_apps();
+        let new_apps = NewApps::load(&apps);
         Self {
             results: QString::from("[]"),
             options: QString::from(&serde_json::to_string(&cfg).unwrap_or_default()),
@@ -167,7 +177,11 @@ impl Default for BackendRust {
             kwin_radius: -1,
             cfg,
             items: Vec::new(),
-            apps: Arc::new(apps::load_apps()),
+            apps: Arc::new(apps),
+            new_apps,
+            shown_new: false,
+            query: String::new(),
+            watcher: None,
             usage,
             baloo: launch::which("baloosearch6").or_else(|| launch::which("baloosearch")),
             search_gen: Arc::new(AtomicU64::new(0)),
@@ -280,12 +294,14 @@ impl qobject::Backend {
             Err(e) => eprintln!("searchlight: não foi possível abrir {}: {e}", path.display()),
         }
 
-        // recarregar a lista de apps de 5 em 5 minutos (apps instaladas entretanto)
+        // apps instaladas ou removidas: vigiar as pastas e reler a lista logo a seguir
+        self.as_mut().watch_app_dirs();
+        // recurso: reler de 5 em 5 minutos (p. ex. uma pasta de apps criada depois do arranque)
         let t = self.qt_thread();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_secs(300));
-            let apps = Arc::new(apps::load_apps());
-            if t.queue(move |b| b.rust_mut().apps = apps).is_err() {
+            let apps = apps::load_apps();
+            if t.queue(move |b| b.set_apps(apps)).is_err() {
                 break;
             }
         });
@@ -294,6 +310,55 @@ impl qobject::Backend {
             self.as_mut().rust_mut().blur = Blur::new();
         }
         self.sync_krunner();
+    }
+
+    fn watch_app_dirs(mut self: Pin<&mut Self>) {
+        let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
+        let mut watcher = match notify::recommended_watcher(tx) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("searchlight: não foi possível vigiar as pastas de apps: {e}");
+                return;
+            }
+        };
+        use notify::Watcher;
+        for dir in apps::app_dirs().into_iter().filter(|d| d.is_dir()) {
+            let _ = watcher.watch(&dir, notify::RecursiveMode::Recursive);
+        }
+        self.as_mut().rust_mut().watcher = Some(watcher);
+
+        let t = self.qt_thread();
+        std::thread::spawn(move || {
+            // cada evento abre uma janela de espera; só se relê quando a instalação
+            // acalma (o pacman e o flatpak mexem em muitos ficheiros seguidos)
+            while rx.recv().is_ok() {
+                while rx.recv_timeout(Duration::from_millis(800)).is_ok() {}
+                let apps = apps::load_apps();
+                if t.queue(move |b| b.set_apps(apps)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    fn set_apps(mut self: Pin<&mut Self>, apps: Vec<App>) {
+        {
+            let mut me = self.as_mut().rust_mut();
+            me.new_apps.update(&apps);
+            me.apps = Arc::new(apps);
+        }
+        // atualizar os resultados que estiverem à vista
+        let q = QString::from(&self.rust().query);
+        self.search(&q);
+    }
+
+    /// A janela fechou: as sugestões de apps novas já foram vistas.
+    pub fn closed(mut self: Pin<&mut Self>) {
+        if self.rust().shown_new {
+            let mut me = self.as_mut().rust_mut();
+            me.shown_new = false;
+            me.new_apps.clear_pending();
+        }
     }
 
     fn sync_krunner(mut self: Pin<&mut Self>) {
@@ -318,11 +383,29 @@ impl qobject::Backend {
 
     pub fn search(mut self: Pin<&mut Self>, text: &QString) {
         let text = text.to_string();
+        self.as_mut().rust_mut().query = text.clone();
         let gen = self.rust().search_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let trimmed = text.trim().to_string();
         let q = trimmed.to_lowercase();
         let mut res = Vec::new();
         if q.is_empty() {
+            // caixa vazia: sugerir as apps instaladas desde a última vez
+            if config::get_bool(&self.rust().cfg, "suggest_new_apps") && !self.rust().new_apps.pending().is_empty() {
+                let max = config::get_usize(&self.rust().cfg, "max_results", 8);
+                let me = self.rust();
+                for id in me.new_apps.pending().iter().take(max) {
+                    if let Some(a) = me.apps.iter().find(|a| &a.id == id) {
+                        let sub = if a.subtitle.is_empty() {
+                            "Nova aplicação".to_string()
+                        } else {
+                            format!("Nova aplicação · {}", a.subtitle)
+                        };
+                        res.push(item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id));
+                    }
+                }
+                let shown = !res.is_empty();
+                self.as_mut().rust_mut().shown_new = shown;
+            }
             self.set_items(res);
             return;
         }

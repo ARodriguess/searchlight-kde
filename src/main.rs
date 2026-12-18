@@ -14,6 +14,7 @@ mod config;
 mod corners;
 mod krunner;
 mod launch;
+mod newapps;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};
 use std::io::Write;

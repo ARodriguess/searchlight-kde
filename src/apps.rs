@@ -108,6 +108,11 @@ fn data_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Pastas `applications` onde se procuram os .desktop (pela ordem de prioridade).
+pub fn app_dirs() -> Vec<PathBuf> {
+    data_dirs().into_iter().map(|d| d.join("applications")).collect()
+}
+
 fn list_contains(list: &str, wanted: &[String]) -> Option<bool> {
     let items: Vec<&str> = list.split(';').filter(|x| !x.is_empty()).collect();
     if items.is_empty() {
@@ -124,8 +129,7 @@ pub fn load_apps() -> Vec<App> {
         .collect();
     let mut apps = Vec::new();
     let mut seen = HashSet::new();
-    for d in data_dirs() {
-        let base = d.join("applications");
+    for base in app_dirs() {
         if !base.is_dir() {
             continue;
         }

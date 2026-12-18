@@ -110,7 +110,10 @@ Window {
                            Math.round(win.radius * d), !!cfg.blur)
     }
     Timer { id: blurTimer; interval: 30; onTriggered: win.updateBlur() }
-    onVisibleChanged: if (visible) blurTimer.restart()
+    onVisibleChanged: {
+        if (visible) blurTimer.restart()
+        else backend.closed()
+    }
     onCfgChanged: Qt.callLater(updateBlur)
     onRadiusChanged: Qt.callLater(updateBlur)
 
@@ -389,6 +392,7 @@ Window {
                 SlSwitch { label: "Tema escuro"; key: "dark"; visible: !win.follow }
                 SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
                 SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
+                SlSwitch { label: "Sugerir aplicações novas"; key: "suggest_new_apps" }
                 SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
                 Text {
                     width: parent.width
