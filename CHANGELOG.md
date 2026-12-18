@@ -7,6 +7,13 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.4.1] — 2026-12-18
+### Fixed
+- The box moved down when a window was in full screen and another, smaller window was active: KWin then
+  kept Searchlight's window below the top panel. The box is now placed relative to the screen (it stays
+  in the same spot whatever the window's geometry), and Searchlight asks again for the whole screen if
+  KWin changes the window's geometry after it appears.
+
 ## [1.4.0] — 2026-12-18
 ### Added
 - English interface. New "Language" option in the settings: "System" (default) follows the Plasma

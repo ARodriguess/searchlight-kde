@@ -7,6 +7,13 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.4.1] — 2026-12-18
+### Corrigido
+- A caixa descia quando havia uma janela em ecrã inteiro e outra janela mais pequena ativa: o KWin deixava
+  então a janela do Searchlight abaixo do painel de topo. A caixa passa a ser posicionada em relação ao ecrã
+  (fica no mesmo sítio seja qual for a geometria da janela), e o Searchlight volta a pedir o ecrã inteiro
+  se o KWin mudar a geometria da janela depois de ela aparecer.
+
 ## [1.4.0] — 2026-12-18
 ### Adicionado
 - Interface em inglês. Opção nova "Idioma" nas definições: "Sistema" (por omissão) segue o idioma do

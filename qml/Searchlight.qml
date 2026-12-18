@@ -80,6 +80,7 @@ Window {
             waitingFrame = true
             backend.prepareWindow()
             show()
+            coverTries = 0
             firstFrameFallback.restart()
         }
         backend.refreshCorners()
@@ -112,15 +113,23 @@ Window {
     }
     // o KWin põe a janela na área livre (abaixo do painel de topo); voltar a pedir o ecrã
     // inteiro, para o escurecimento chegar ao rebordo à volta de um painel flutuante
+    // o KWin pode voltar a mudar a geometria depois (por exemplo com uma janela em ecrã inteiro e
+    // outra janela ativa): pedir de novo, no máximo algumas vezes por abertura, para não entrar em ciclo
+    property int coverTries: 0
     function coverScreen() {
         const s = screen
         if (x !== s.virtualX || y !== s.virtualY || width !== s.width || height !== s.height) {
+            if (coverTries >= 4) return
+            coverTries++
             const d = Screen.devicePixelRatio
             backend.coverScreen(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
                                 Math.round(s.width * d), Math.round(s.height * d))
         }
     }
     onFrameSwapped: firstFrame()
+    onXChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
+    onYChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
+    onHeightChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
     Timer { id: firstFrameFallback; interval: 150; onTriggered: win.firstFrame() }
     onClosing: (close) => {
         if (quitting) return
@@ -347,8 +356,10 @@ Window {
         id: card
         objectName: "card"
         width: cfg.width
-        x: (win.width - width) / 2
-        y: Math.round(win.height * cfg.top)
+        // posição em relação ao ecrã, não à janela: fica no mesmo sítio mesmo que o KWin
+        // dê à janela outra geometria (por exemplo abaixo do painel de topo)
+        x: Math.round(win.screen.virtualX + (win.screen.width - width) / 2 - win.x)
+        y: Math.round(win.screen.virtualY + win.screen.height * cfg.top - win.y)
         height: column.implicitHeight
         radius: win.radius
         color: win.alpha(win.cardBg, cfg.opacity)
