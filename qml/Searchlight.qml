@@ -54,7 +54,9 @@ Window {
     title: "Searchlight"
     // diálogo (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
     // atuarem; o backend tira-a da barra de tarefas, do paginador e do Alt+Tab
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog
+    // sem "manter por cima": a janela fica na camada normal (ativa, por cima das outras janelas)
+    // e os painéis do Plasma continuam por cima dela, sem escurecer, como estavam
+    flags: Qt.FramelessWindowHint | Qt.Dialog
 
     function toggle() {
         if (visible) { hide(); return }
@@ -100,7 +102,18 @@ Window {
         waitingFrame = false
         firstFrameFallback.stop()
         backend.prepareWindow()
+        coverScreen()
         updateBlur()
+    }
+    // o KWin põe a janela na área livre (abaixo do painel de topo); voltar a pedir o ecrã
+    // inteiro, para o escurecimento chegar ao rebordo à volta de um painel flutuante
+    function coverScreen() {
+        const s = screen
+        if (x !== s.virtualX || y !== s.virtualY || width !== s.width || height !== s.height) {
+            const d = Screen.devicePixelRatio
+            backend.coverScreen(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
+                                Math.round(s.width * d), Math.round(s.height * d))
+        }
     }
     onFrameSwapped: firstFrame()
     Timer { id: firstFrameFallback; interval: 150; onTriggered: win.firstFrame() }

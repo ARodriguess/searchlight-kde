@@ -43,6 +43,10 @@ pub mod qobject {
         fn prepare_window(self: Pin<&mut Backend>);
 
         #[qinvokable]
+        #[cxx_name = "coverScreen"]
+        fn cover_screen(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32);
+
+        #[qinvokable]
         #[cxx_name = "updateBlur"]
         fn update_blur(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool);
 
@@ -614,6 +618,12 @@ impl qobject::Backend {
     pub fn prepare_window(mut self: Pin<&mut Self>) {
         if let Some(x) = self.as_mut().rust_mut().x11.as_mut() {
             x.skip_taskbar();
+        }
+    }
+
+    pub fn cover_screen(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32) {
+        if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
+            x11.cover(x, y, w, h);
         }
     }
 

@@ -5,6 +5,13 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.3.1] — 2026-12-18
+### Corrigido
+- O ecrã escurecido não chegava ao topo: o KWin punha a janela abaixo do painel de topo, e a faixa à volta
+  de um painel flutuante ficava por escurecer. Agora a janela volta a ocupar o ecrã inteiro depois de aparecer.
+- Os painéis do Plasma ficam por cima do escurecimento, tal como estavam antes de abrir o Searchlight
+  (a janela deixou de pedir "manter por cima de todas").
+
 ## [1.3.0] — 2026-12-18
 ### Alterado
 - A janela passa a ser do tipo "diálogo": os efeitos de abrir e fechar janelas do KWin (Desvanecer, Escala,

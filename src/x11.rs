@@ -17,6 +17,7 @@ pub struct X11 {
     pid_atom: u32,
     name_atom: u32,
     state_atom: u32,
+    moveresize_atom: u32,
     skip_atoms: [u32; 3],
     window: Option<Window>,
 }
@@ -30,12 +31,13 @@ impl X11 {
         let pid_atom = atom(b"_NET_WM_PID")?;
         let name_atom = atom(b"_NET_WM_NAME")?;
         let state_atom = atom(b"_NET_WM_STATE")?;
+        let moveresize_atom = atom(b"_NET_MOVERESIZE_WINDOW")?;
         let skip_atoms = [
             atom(b"_NET_WM_STATE_SKIP_TASKBAR")?,
             atom(b"_NET_WM_STATE_SKIP_PAGER")?,
             atom(b"_KDE_NET_WM_STATE_SKIP_SWITCHER")?,
         ];
-        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, skip_atoms, window: None })
+        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, moveresize_atom, skip_atoms, window: None })
     }
 
     /// Procura a janela do Searchlight: deste processo e com o título "Searchlight".
@@ -120,6 +122,22 @@ impl X11 {
             all.extend(missing);
             let _ = self.conn.change_property32(PropMode::REPLACE, win, self.state_atom, AtomEnum::ATOM, &all);
         }
+        let _ = self.conn.flush();
+    }
+
+    /// Pede ao KWin a geometria indicada (ecrã inteiro), como um paginador: as janelas que se
+    /// colocam sozinhas ficam presas à área livre, abaixo do painel de topo.
+    pub fn cover(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        let Some(win) = self.window() else { return };
+        // gravidade estática (10) + x, y, largura e altura definidos (bits 8–11) + origem: paginador (2, bits 12–15)
+        let flags: u32 = 10 | (0xF << 8) | (2 << 12);
+        let ev = ClientMessageEvent::new(32, win, self.moveresize_atom, [flags, x as u32, y as u32, w as u32, h as u32]);
+        let _ = self.conn.send_event(
+            false,
+            self.root,
+            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+            ev,
+        );
         let _ = self.conn.flush();
     }
 
