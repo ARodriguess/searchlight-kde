@@ -1,0 +1,341 @@
+From 3ab7a2ea6b0dafb6c7d2659b428af71b61b11439 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Andr=C3=A9=20Rodrigues?= <andrefgr16@gmail.com>
+Date: Fri, 18 Dec 2026 10:34:19 +0000
+Subject: [PATCH] Searchlight 1.3.0: efeitos do KWin e painel flutuante intacto
+ ao abrir
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A janela passa a diálogo (os efeitos de abrir/fechar do KWin atuam nela) e fica fora
+da barra de tarefas, do paginador e do Alt+Tab, para o painel não a contar.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md            | 13 ++++++++
+ Cargo.lock              |  2 +-
+ Cargo.toml              |  2 +-
+ README.md               |  6 +++-
+ VERSION                 |  2 +-
+ qml/Searchlight.qml     |  6 +++-
+ src/backend.rs          | 26 +++++++++++-----
+ src/main.rs             |  2 +-
+ src/{blur.rs => x11.rs} | 69 ++++++++++++++++++++++++++++++++++++++---
+ 9 files changed, 110 insertions(+), 18 deletions(-)
+ rename src/{blur.rs => x11.rs} (55%)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 7044e59..e3fadeb 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,19 @@ Versões no formato MAJOR.MINOR.PATCH:
+ - **PATCH** sobe com correções;
+ - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
+ 
++## [1.3.0] — 2026-12-18
++### Alterado
++- A janela passa a ser do tipo "diálogo": os efeitos de abrir e fechar janelas do KWin (Desvanecer, Escala,
++  Deslizar…) passam a atuar no Searchlight. Escolhe-se o efeito em Definições do sistema → Gestão de
++  janelas → Efeitos.
++### Corrigido
++- Um painel flutuante deixava de flutuar ao abrir o Searchlight (como com uma janela maximizada): a janela
++  não estava marcada para ficar fora da barra de tarefas, e o painel contava-a como uma janela que lhe toca.
++  Agora fica fora da barra de tarefas, do paginador e do Alt+Tab.
++### Limitação conhecida
++- O menu global (por exemplo, o do Dolphin na barra de topo) desaparece enquanto o Searchlight está aberto:
++  o Plasma mostra o menu da janela ativa, e o Searchlight tem de estar ativo para receber o teclado.
++
+ ## [1.2.2] — 2026-12-18
+ ### Corrigido
+ - Ao abrir, o desfoque aparecia antes da caixa e do fundo escurecido: o desfoque é desenhado pelo KWin e não
+diff --git a/Cargo.lock b/Cargo.lock
+index 393a137..ae67ca4 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -674,7 +674,7 @@ checksum = "d68f2ec51b097e4c1a75b681a8bec621909b5e91f15bb7b840c4f2f7b01148b2"
+ 
+ [[package]]
+ name = "searchlight"
+-version = "1.2.2"
++version = "1.3.0"
+ dependencies = [
+  "cxx",
+  "cxx-qt",
+diff --git a/Cargo.toml b/Cargo.toml
+index 6a87939..cd92631 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "searchlight"
+-version = "1.2.2"
++version = "1.3.0"
+ edition = "2021"
+ description = "Lançador centrado para o KDE Plasma, ao estilo do Search Light"
+ license = "MIT"
+diff --git a/README.md b/README.md
+index a5344fa..457eb08 100644
+--- a/README.md
++++ b/README.md
+@@ -90,7 +90,7 @@ mexer é preciso voltar a correr o `install.sh`.
+ - `src/calc.rs` — calculadora (com testes: `cargo test`)
+ - `src/krunner.rs` — substituição do KRunner por D-Bus (zbus)
+ - `src/corners.rs` — raio do efeito Rounded Corners do KWin
+-- `src/blur.rs` — desfoque do KWin (X11/XWayland, x11rb)
++- `src/x11.rs` — desfoque do KWin e janela fora da barra de tarefas/Alt+Tab (XWayland, x11rb)
+ - `src/launch.rs` — lançar apps, ficheiros e comandos
+ - `qml/Searchlight.qml` — interface
+ 
+@@ -98,6 +98,10 @@ mexer é preciso voltar a correr o `install.sh`.
+ - Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
+   sem bibliotecas extra. As apps que lança voltam a usar Wayland normalmente.
+ - O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
++- Os efeitos de abrir/fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. Como a janela
++  ocupa o ecrã, o efeito anima o fundo escurecido e a caixa juntos; o Desvanecer é o que fica mais natural.
++- Enquanto o Searchlight está aberto, o menu global da janela anterior desaparece da barra de topo
++  (o Plasma mostra o menu da janela ativa); volta ao fechar.
+ - Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em
+   Definições → Gestão de janelas → Comportamento das janelas.
+ - Desinstalar: `rm -r ~/.local/share/searchlight ~/.cache/searchlight-build ~/.local/bin/searchlight ~/.config/searchlight.json
+diff --git a/VERSION b/VERSION
+index 23aa839..f0bb29e 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-1.2.2
++1.3.0
+diff --git a/qml/Searchlight.qml b/qml/Searchlight.qml
+index fa65a80..a7f2d5a 100644
+--- a/qml/Searchlight.qml
++++ b/qml/Searchlight.qml
+@@ -52,7 +52,9 @@ Window {
+     visible: false
+     color: "transparent"
+     title: "Searchlight"
+-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
++    // diálogo (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
++    // atuarem; o backend tira-a da barra de tarefas, do paginador e do Alt+Tab
++    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog
+ 
+     function toggle() {
+         if (visible) { hide(); return }
+@@ -70,6 +72,7 @@ Window {
+             // sem animação no QML: o desfoque é desenhado pelo KWin e não a acompanharia
+             // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
+             waitingFrame = true
++            backend.prepareWindow()
+             show()
+             firstFrameFallback.restart()
+         }
+@@ -96,6 +99,7 @@ Window {
+         if (!waitingFrame) return
+         waitingFrame = false
+         firstFrameFallback.stop()
++        backend.prepareWindow()
+         updateBlur()
+     }
+     onFrameSwapped: firstFrame()
+diff --git a/src/backend.rs b/src/backend.rs
+index 25b657f..ffe419d 100644
+--- a/src/backend.rs
++++ b/src/backend.rs
+@@ -38,6 +38,10 @@ pub mod qobject {
+         #[cxx_name = "refreshCorners"]
+         fn refresh_corners(self: Pin<&mut Backend>);
+ 
++        #[qinvokable]
++        #[cxx_name = "prepareWindow"]
++        fn prepare_window(self: Pin<&mut Backend>);
++
+         #[qinvokable]
+         #[cxx_name = "updateBlur"]
+         fn update_blur(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool);
+@@ -75,7 +79,7 @@ pub mod qobject {
+ }
+ 
+ use crate::apps::{self, App};
+-use crate::blur::Blur;
++use crate::x11::X11;
+ use crate::config::{self, Config};
+ use crate::newapps::NewApps;
+ use crate::{calc, corners, krunner, launch};
+@@ -167,7 +171,7 @@ pub struct BackendRust {
+     search_gen: Arc<AtomicU64>,
+     save_gen: Arc<AtomicU64>,
+     krunner: Option<zbus::Connection>,
+-    blur: Option<Blur>,
++    x11: Option<X11>,
+     started: bool,
+ }
+ 
+@@ -198,7 +202,7 @@ impl Default for BackendRust {
+             search_gen: Arc::new(AtomicU64::new(0)),
+             save_gen: Arc::new(AtomicU64::new(0)),
+             krunner: None,
+-            blur: None,
++            x11: None,
+             started: false,
+         }
+     }
+@@ -318,7 +322,7 @@ impl qobject::Backend {
+         });
+ 
+         if std::env::var("QT_QPA_PLATFORM").as_deref() == Ok("xcb") {
+-            self.as_mut().rust_mut().blur = Blur::new();
++            self.as_mut().rust_mut().x11 = X11::new();
+         }
+         self.sync_krunner();
+     }
+@@ -605,12 +609,20 @@ impl qobject::Backend {
+         });
+     }
+ 
++    /// Fora da barra de tarefas, do paginador e do Alt+Tab (chamado antes de mostrar e no
++    /// primeiro fotograma, porque na primeira abertura a janela X ainda não existe antes).
++    pub fn prepare_window(mut self: Pin<&mut Self>) {
++        if let Some(x) = self.as_mut().rust_mut().x11.as_mut() {
++            x.skip_taskbar();
++        }
++    }
++
+     pub fn update_blur(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool) {
+-        if let Some(blur) = self.as_mut().rust_mut().blur.as_mut() {
++        if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
+             if on {
+-                blur.apply(x, y, w, h, r);
++                x11.apply(x, y, w, h, r);
+             } else {
+-                blur.clear();
++                x11.clear();
+             }
+         }
+     }
+diff --git a/src/main.rs b/src/main.rs
+index 5ef262d..0d48592 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -8,13 +8,13 @@
+ 
+ mod apps;
+ mod backend;
+-mod blur;
+ mod calc;
+ mod config;
+ mod corners;
+ mod krunner;
+ mod launch;
+ mod newapps;
++mod x11;
+ 
+ use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};
+ use std::io::Write;
+diff --git a/src/blur.rs b/src/x11.rs
+similarity index 55%
+rename from src/blur.rs
+rename to src/x11.rs
+index c8175bf..cde21a1 100644
+--- a/src/blur.rs
++++ b/src/x11.rs
+@@ -1,20 +1,27 @@
+-//! Pede ao KWin desfoque por trás da caixa (_KDE_NET_WM_BLUR_BEHIND_REGION, X11/XWayland).
++//! Propriedades X11 da janela do Searchlight (via XWayland):
++//! - desfoque do KWin por trás da caixa (_KDE_NET_WM_BLUR_BEHIND_REGION);
++//! - ficar fora da barra de tarefas, do paginador e do Alt+Tab (_NET_WM_STATE), para os painéis
++//!   do Plasma não a contarem como uma janela que lhes toca (o painel flutuante "colava").
+ 
+ use x11rb::connection::Connection;
+-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, PropMode, Window};
++use x11rb::protocol::xproto::{
++    AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, MapState, PropMode, Window,
++};
+ use x11rb::rust_connection::RustConnection;
+ use x11rb::wrapper::ConnectionExt as _;
+ 
+-pub struct Blur {
++pub struct X11 {
+     conn: RustConnection,
+     root: Window,
+     blur_atom: u32,
+     pid_atom: u32,
+     name_atom: u32,
++    state_atom: u32,
++    skip_atoms: [u32; 3],
+     window: Option<Window>,
+ }
+ 
+-impl Blur {
++impl X11 {
+     pub fn new() -> Option<Self> {
+         let (conn, screen) = x11rb::connect(None).ok()?;
+         let root = conn.setup().roots.get(screen)?.root;
+@@ -22,7 +29,13 @@ impl Blur {
+         let blur_atom = atom(b"_KDE_NET_WM_BLUR_BEHIND_REGION")?;
+         let pid_atom = atom(b"_NET_WM_PID")?;
+         let name_atom = atom(b"_NET_WM_NAME")?;
+-        Some(Self { conn, root, blur_atom, pid_atom, name_atom, window: None })
++        let state_atom = atom(b"_NET_WM_STATE")?;
++        let skip_atoms = [
++            atom(b"_NET_WM_STATE_SKIP_TASKBAR")?,
++            atom(b"_NET_WM_STATE_SKIP_PAGER")?,
++            atom(b"_KDE_NET_WM_STATE_SKIP_SWITCHER")?,
++        ];
++        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, skip_atoms, window: None })
+     }
+ 
+     /// Procura a janela do Searchlight: deste processo e com o título "Searchlight".
+@@ -64,6 +77,52 @@ impl Blur {
+         self.window
+     }
+ 
++    /// Marca a janela para ficar fora da barra de tarefas, do paginador e do Alt+Tab.
++    /// Com a janela escondida escreve a propriedade (o KWin lê-a quando a janela volta a
++    /// aparecer, e o Qt mantém-na); com a janela visível pede-o ao KWin por mensagem.
++    pub fn skip_taskbar(&mut self) {
++        let Some(win) = self.window() else { return };
++        let current: Vec<u32> = self
++            .conn
++            .get_property(false, win, self.state_atom, AtomEnum::ATOM, 0, 64)
++            .ok()
++            .and_then(|c| c.reply().ok())
++            .and_then(|r| r.value32().map(|v| v.collect()))
++            .unwrap_or_default();
++        let missing: Vec<u32> = self.skip_atoms.iter().copied().filter(|a| !current.contains(a)).collect();
++        if missing.is_empty() {
++            return;
++        }
++        let mapped = self
++            .conn
++            .get_window_attributes(win)
++            .ok()
++            .and_then(|c| c.reply().ok())
++            .is_some_and(|a| a.map_state != MapState::UNMAPPED);
++        if mapped {
++            // _NET_WM_STATE: ação 1 = acrescentar; até duas propriedades por mensagem
++            for pair in missing.chunks(2) {
++                let ev = ClientMessageEvent::new(
++                    32,
++                    win,
++                    self.state_atom,
++                    [1, pair[0], pair.get(1).copied().unwrap_or(0), 1, 0],
++                );
++                let _ = self.conn.send_event(
++                    false,
++                    self.root,
++                    EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
++                    ev,
++                );
++            }
++        } else {
++            let mut all = current;
++            all.extend(missing);
++            let _ = self.conn.change_property32(PropMode::REPLACE, win, self.state_atom, AtomEnum::ATOM, &all);
++        }
++        let _ = self.conn.flush();
++    }
++
+     pub fn clear(&mut self) {
+         if let Some(w) = self.window() {
+             let _ = self.conn.delete_property(w, self.blur_atom);
+-- 
+2.56.1
+
