@@ -5,6 +5,12 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.2.1] — 2026-12-18
+### Corrigido
+- Ao abrir, o fundo escurecido às vezes aparecia depois da caixa: só o fundo tinha animação, e ela começava
+  antes de a janela estar no ecrã. Agora o fundo e a caixa aparecem juntos (120 ms), a partir do primeiro
+  fotograma desenhado, e o desfoque é pedido no mesmo instante.
+
 ## [1.2.0] — 2026-12-18
 ### Adicionado
 - Barra de deslocação vertical quando há mais resultados do que cabem na caixa; a lista desloca-se com a

@@ -67,9 +67,13 @@ Window {
             y = s.virtualY
             width = s.width
             height = s.height
-            dimLayer.opacity = 0
+            // o fundo e a caixa aparecem juntos, e a animação só começa quando a janela já
+            // está no ecrã (pelo XWayland pode demorar uns milissegundos a aparecer)
+            fadeIn.stop()
+            reveal = 0
+            waitingFrame = true
             show()
-            fadeIn.restart()
+            firstFrameFallback.restart()
         }
         backend.refreshCorners()
         settingsOpen = false
@@ -87,6 +91,21 @@ Window {
 
     // fechar a janela (Alt+F4) só a esconde; ao sair do Searchlight deixa fechar
     property bool quitting: false
+
+    // ---- aparecer: 0 → 1 para o fundo e para a caixa ao mesmo tempo
+    property real reveal: 1
+    property bool waitingFrame: false
+    NumberAnimation { id: fadeIn; target: win; property: "reveal"; from: 0; to: 1; duration: 120; easing.type: Easing.OutCubic }
+    function startReveal() {
+        if (!waitingFrame) return
+        waitingFrame = false
+        firstFrameFallback.stop()
+        updateBlur()
+        fadeIn.restart()
+    }
+    onFrameSwapped: startReveal()
+    // se por algum motivo o primeiro fotograma não for avisado, não ficar invisível
+    Timer { id: firstFrameFallback; interval: 150; onTriggered: win.startReveal() }
     onClosing: (close) => {
         if (quitting) return
         close.accepted = false
@@ -146,7 +165,7 @@ Window {
         id: dimLayer
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, cfg.dim)
-        NumberAnimation on opacity { id: fadeIn; running: false; from: 0; to: 1; duration: 160 }
+        opacity: win.reveal
     }
     MouseArea {
         anchors.fill: parent
@@ -261,6 +280,7 @@ Window {
     // ---------------------------------------------------------------- caixa
     Rectangle {
         id: card
+        opacity: win.reveal
         objectName: "card"
         width: cfg.width
         x: (win.width - width) / 2
