@@ -22,7 +22,7 @@ mkdir -p "$DEST" "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.co
 # versões até à 0.4.x eram em Python
 rm -f "$DEST/searchlight.py" "$DEST/Searchlight.qml"
 install -m 755 "$CARGO_TARGET_DIR/release/searchlight" "$DEST/searchlight.new"
-cp "$SRC/VERSION" "$SRC/CHANGELOG.md" "$DEST/"
+cp "$SRC/VERSION" "$SRC/CHANGELOG.md" "$SRC/CHANGELOG.pt-PT.md" "$DEST/"
 
 # reiniciar o Searchlight que estiver a correr, para carregar a versão nova
 "$HOME/.local/bin/searchlight" --quit 2>/dev/null || true
