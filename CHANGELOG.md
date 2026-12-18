@@ -5,6 +5,12 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.2.2] — 2026-12-18
+### Corrigido
+- Ao abrir, o desfoque aparecia antes da caixa e do fundo escurecido: o desfoque é desenhado pelo KWin e não
+  acompanha animações do QML. A animação de entrada saiu; fundo, caixa e desfoque aparecem no mesmo fotograma
+  (com o efeito "Desvanecer" do KWin ligado, é ele que faz a transição da janela inteira).
+
 ## [1.2.1] — 2026-12-18
 ### Corrigido
 - Ao abrir, o fundo escurecido às vezes aparecia depois da caixa: só o fundo tinha animação, e ela começava

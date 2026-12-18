@@ -67,10 +67,8 @@ Window {
             y = s.virtualY
             width = s.width
             height = s.height
-            // o fundo e a caixa aparecem juntos, e a animação só começa quando a janela já
-            // está no ecrã (pelo XWayland pode demorar uns milissegundos a aparecer)
-            fadeIn.stop()
-            reveal = 0
+            // sem animação no QML: o desfoque é desenhado pelo KWin e não a acompanharia
+            // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
             waitingFrame = true
             show()
             firstFrameFallback.restart()
@@ -92,20 +90,16 @@ Window {
     // fechar a janela (Alt+F4) só a esconde; ao sair do Searchlight deixa fechar
     property bool quitting: false
 
-    // ---- aparecer: 0 → 1 para o fundo e para a caixa ao mesmo tempo
-    property real reveal: 1
+    // ---- ao abrir: pedir o desfoque logo que a janela desenha o primeiro fotograma
     property bool waitingFrame: false
-    NumberAnimation { id: fadeIn; target: win; property: "reveal"; from: 0; to: 1; duration: 120; easing.type: Easing.OutCubic }
-    function startReveal() {
+    function firstFrame() {
         if (!waitingFrame) return
         waitingFrame = false
         firstFrameFallback.stop()
         updateBlur()
-        fadeIn.restart()
     }
-    onFrameSwapped: startReveal()
-    // se por algum motivo o primeiro fotograma não for avisado, não ficar invisível
-    Timer { id: firstFrameFallback; interval: 150; onTriggered: win.startReveal() }
+    onFrameSwapped: firstFrame()
+    Timer { id: firstFrameFallback; interval: 150; onTriggered: win.firstFrame() }
     onClosing: (close) => {
         if (quitting) return
         close.accepted = false
@@ -146,11 +140,7 @@ Window {
                            Math.round(card.width * d), Math.round(card.height * d),
                            Math.round(win.radius * d), !!cfg.blur)
     }
-    Timer { id: blurTimer; interval: 30; onTriggered: win.updateBlur() }
-    onVisibleChanged: {
-        if (visible) blurTimer.restart()
-        else backend.closed()
-    }
+    onVisibleChanged: if (!visible) backend.closed()
     onCfgChanged: Qt.callLater(updateBlur)
     onRadiusChanged: Qt.callLater(updateBlur)
 
@@ -165,7 +155,6 @@ Window {
         id: dimLayer
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, cfg.dim)
-        opacity: win.reveal
     }
     MouseArea {
         anchors.fill: parent
@@ -280,7 +269,6 @@ Window {
     // ---------------------------------------------------------------- caixa
     Rectangle {
         id: card
-        opacity: win.reveal
         objectName: "card"
         width: cfg.width
         x: (win.width - width) / 2
