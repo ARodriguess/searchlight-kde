@@ -141,6 +141,22 @@ impl X11 {
         let _ = self.conn.flush();
     }
 
+    /// A janela está mesmo na geometria indicada? (posição real no ecrã, como o KWin a deixou;
+    /// o Qt só sabe a que pediu até receber a resposta)
+    pub fn covers(&mut self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        let Some(win) = self.window() else { return true };
+        let Some(geo) = self.conn.get_geometry(win).ok().and_then(|c| c.reply().ok()) else { return true };
+        let Some(pos) = self
+            .conn
+            .translate_coordinates(win, self.root, 0, 0)
+            .ok()
+            .and_then(|c| c.reply().ok())
+        else {
+            return true;
+        };
+        i32::from(pos.dst_x) == x && i32::from(pos.dst_y) == y && i32::from(geo.width) == w && i32::from(geo.height) == h
+    }
+
     pub fn clear(&mut self) {
         if let Some(w) = self.window() {
             let _ = self.conn.delete_property(w, self.blur_atom);

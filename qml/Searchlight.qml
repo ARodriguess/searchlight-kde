@@ -56,11 +56,11 @@ Window {
     visible: false
     color: "transparent"
     title: "Searchlight"
-    // diálogo (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
+    // janela normal (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
     // atuarem; o backend tira-a da barra de tarefas, do paginador e do Alt+Tab
     // sem "manter por cima": a janela fica na camada normal (ativa, por cima das outras janelas)
     // e os painéis do Plasma continuam por cima dela, sem escurecer, como estavam
-    flags: Qt.FramelessWindowHint | Qt.Dialog
+    flags: Qt.FramelessWindowHint | Qt.Window
 
     function toggle() {
         if (visible) { hide(); return }
@@ -71,6 +71,13 @@ Window {
     function openWith(text) {
         if (!visible) {
             const s = screen
+            // tamanho fixo (mínimo = máximo): o KWin maximiza as janelas do tamanho do ecrã, e uma
+            // janela maximizada fica presa à área livre (abaixo do painel) até ser movida, o que fazia
+            // a caixa saltar ao abrir. Uma janela de tamanho fixo não é maximizável.
+            maximumWidth = s.width
+            maximumHeight = s.height
+            minimumWidth = s.width
+            minimumHeight = s.height
             x = s.virtualX
             y = s.virtualY
             width = s.width
@@ -78,9 +85,14 @@ Window {
             // sem animação no QML: o desfoque é desenhado pelo KWin e não a acompanharia
             // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
             waitingFrame = true
+            placed = false
             backend.prepareWindow()
             show()
             coverTries = 0
+            // pedir já o ecrã inteiro: o KWin põe a janela na área livre (abaixo do painel)
+            requestCover()
+            placeCheck.ticks = 0
+            placeCheck.restart()
             firstFrameFallback.restart()
         }
         backend.refreshCorners()
@@ -118,17 +130,44 @@ Window {
     property int coverTries: 0
     function coverScreen() {
         const s = screen
-        if (x !== s.virtualX || y !== s.virtualY || width !== s.width || height !== s.height) {
-            if (coverTries >= 4) return
-            coverTries++
-            const d = Screen.devicePixelRatio
-            backend.coverScreen(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
-                                Math.round(s.width * d), Math.round(s.height * d))
+        if (x !== s.virtualX || y !== s.virtualY || width !== s.width || height !== s.height)
+            requestCover()
+    }
+    function requestCover() {
+        if (coverTries >= 4) return
+        coverTries++
+        const s = screen, d = Screen.devicePixelRatio
+        backend.coverScreen(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
+                            Math.round(s.width * d), Math.round(s.height * d))
+    }
+
+    // o conteúdo só aparece quando a janela já está no ecrã inteiro (a posição real, perguntada
+    // ao X): assim a caixa não salta enquanto o KWin a muda de sítio. Limite de 300 ms.
+    property bool placed: true
+    Binding { target: win.contentItem; property: "opacity"; value: win.placed ? 1 : 0 }
+    Timer {
+        id: placeCheck
+        property int ticks: 0
+        interval: 10
+        repeat: true
+        onTriggered: win.checkPlaced(++ticks >= 30)
+    }
+    function checkPlaced(force) {
+        if (placed) return
+        const s = screen, d = Screen.devicePixelRatio
+        if (force || backend.windowCovers(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
+                                          Math.round(s.width * d), Math.round(s.height * d))) {
+            placeCheck.stop()
+            placed = true
+            updateBlur()
         }
     }
     onFrameSwapped: firstFrame()
     onXChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
-    onYChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
+    onYChanged: {
+        if (!placed) checkPlaced(false)     // o KWin acabou de mudar a janela de sítio
+        if (visible && !waitingFrame) Qt.callLater(coverScreen)
+    }
     onHeightChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
     Timer { id: firstFrameFallback; interval: 150; onTriggered: win.firstFrame() }
     onClosing: (close) => {
@@ -165,13 +204,17 @@ Window {
 
     // ---- desfoque do KWin por trás da caixa (pedido ao backend em píxeis do dispositivo)
     function updateBlur() {
-        if (!visible) return
+        if (!visible || !placed) return
         const d = Screen.devicePixelRatio
         backend.updateBlur(Math.round(card.x * d), Math.round(card.y * d),
                            Math.round(card.width * d), Math.round(card.height * d),
                            Math.round(win.radius * d), !!cfg.blur)
     }
-    onVisibleChanged: if (!visible) backend.closed()
+    onVisibleChanged: if (!visible) {
+        // o desfoque fica gravado na janela: tirá-lo, para não aparecer sozinho na próxima abertura
+        backend.updateBlur(0, 0, 0, 0, 0, false)
+        backend.closed()
+    }
     onCfgChanged: Qt.callLater(updateBlur)
     onRadiusChanged: Qt.callLater(updateBlur)
 

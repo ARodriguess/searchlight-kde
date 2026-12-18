@@ -7,6 +7,17 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.4.2] — 2026-12-18
+### Corrigido
+- A caixa ainda saltava ao abrir com uma janela maximizada e outra mais pequena ativa, às vezes com um
+  fotograma preto: o KWin punha primeiro a janela na área livre abaixo do painel de topo (e, por ter o tamanho
+  do ecrã, maximizava-a), e só depois a passava para o ecrã inteiro. Agora a janela tem tamanho fixo (não pode
+  ser maximizada), pede o ecrã inteiro logo a seguir a aparecer, e o conteúdo só se mostra quando a janela já
+  cobre mesmo o ecrã (no máximo 300 ms depois).
+- O desfoque deixa de ficar gravado na janela escondida entre aberturas.
+### Alterado
+- A janela passa a ser uma janela normal em vez de um diálogo (os efeitos de abrir/fechar do KWin continuam a atuar).
+
 ## [1.4.1] — 2026-12-18
 ### Corrigido
 - A caixa descia quando havia uma janela em ecrã inteiro e outra janela mais pequena ativa: o KWin deixava

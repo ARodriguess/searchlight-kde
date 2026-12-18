@@ -7,6 +7,17 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.4.2] — 2026-12-18
+### Fixed
+- The box still jumped when opening with a maximised window and a smaller active window, sometimes with a
+  black frame: KWin first put the window in the free area below the top panel (and, as it was the size of
+  the screen, maximised it), and only then moved it to the whole screen. Now the window has a fixed size
+  (so it can't be maximised), it asks for the whole screen right after being shown, and its contents only
+  appear once the window really covers the screen (at most 300 ms later).
+- The blur no longer stays on the hidden window between openings.
+### Changed
+- The window is now a normal window instead of a dialog (KWin's open/close effects still apply).
+
 ## [1.4.1] — 2026-12-18
 ### Fixed
 - The box moved down when a window was in full screen and another, smaller window was active: KWin then
