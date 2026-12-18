@@ -38,6 +38,10 @@ Window {
     // última posição conhecida do rato (coordenadas da janela); null ao abrir.
     // Serve para distinguir "o rato mexeu-se" de "a lista mudou por baixo do rato parado".
     property var lastMouse: null
+    // linha escolhida (teclas/rato). Quando os resultados mudam sem se escrever nada
+    // (ficheiros do Baloo, apps instaladas), a seleção fica nesta linha em vez de voltar ao topo.
+    property int chosen: 0
+    function select(i) { chosen = i; list.currentIndex = i }
 
     visible: false
     color: "transparent"
@@ -66,7 +70,7 @@ Window {
         input.text = text
         input.cursorPosition = text.length
         backend.search(text)
-        list.currentIndex = 0
+        win.select(0)
         lastMouse = null
         raise()
         requestActivate()
@@ -307,7 +311,7 @@ Window {
                     onTextChanged: {
                         win.settingsOpen = false
                         backend.search(text)
-                        list.currentIndex = 0
+                        win.select(0)
                     }
 
                     Keys.onPressed: (e) => {
@@ -318,9 +322,9 @@ Window {
                         } else if (win.settingsOpen) {
                             return
                         } else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) {
-                            list.currentIndex = Math.min(list.currentIndex + 1, list.count - 1); e.accepted = true
+                            win.select(Math.min(list.currentIndex + 1, list.count - 1)); e.accepted = true
                         } else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) {
-                            list.currentIndex = Math.max(list.currentIndex - 1, 0); e.accepted = true
+                            win.select(Math.max(list.currentIndex - 1, 0)); e.accepted = true
                         } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
                             backend.activate(list.currentIndex); e.accepted = true
                         }
@@ -423,6 +427,7 @@ Window {
                 clip: true
                 model: JSON.parse(backend.results)
                 currentIndex: 0
+                onModelChanged: Qt.callLater(() => currentIndex = Math.max(0, Math.min(win.chosen, count - 1)))
                 highlightMoveDuration: 80
 
                 highlight: Item {
@@ -451,7 +456,7 @@ Window {
                             const last = win.lastMouse
                             win.lastMouse = Qt.point(p.x, p.y)
                             if (last !== null && (last.x !== p.x || last.y !== p.y))
-                                list.currentIndex = index
+                                win.select(index)
                         }
                         onClicked: backend.activate(index)
                     }

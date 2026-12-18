@@ -314,14 +314,21 @@ impl qobject::Backend {
 
     fn watch_app_dirs(mut self: Pin<&mut Self>) {
         let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
-        let mut watcher = match notify::recommended_watcher(tx) {
+        use notify::{Config as WatchConfig, EventKindMask, Watcher};
+        // só criar, apagar, renomear e escrever: os avisos de leitura não interessam e
+        // criavam um ciclo (reler os .desktop gerava avisos que voltavam a reler a lista)
+        let kinds = EventKindMask::CREATE
+            | EventKindMask::REMOVE
+            | EventKindMask::MODIFY_NAME
+            | EventKindMask::MODIFY_DATA
+            | EventKindMask::ACCESS_CLOSE;
+        let mut watcher = match notify::RecommendedWatcher::new(tx, WatchConfig::default().with_event_kinds(kinds)) {
             Ok(w) => w,
             Err(e) => {
                 eprintln!("searchlight: não foi possível vigiar as pastas de apps: {e}");
                 return;
             }
         };
-        use notify::Watcher;
         for dir in apps::app_dirs().into_iter().filter(|d| d.is_dir()) {
             let _ = watcher.watch(&dir, notify::RecursiveMode::Recursive);
         }
@@ -331,7 +338,22 @@ impl qobject::Backend {
         std::thread::spawn(move || {
             // cada evento abre uma janela de espera; só se relê quando a instalação
             // acalma (o pacman e o flatpak mexem em muitos ficheiros seguidos)
-            while rx.recv().is_ok() {
+            // interessa só o que mexe em .desktop (ou em pastas: apps em subpastas)
+            let relevant = |r: &notify::Result<notify::Event>| match r {
+                Ok(ev) => {
+                    !matches!(ev.kind, notify::EventKind::Access(notify::event::AccessKind::Open(_))
+                        | notify::EventKind::Access(notify::event::AccessKind::Close(notify::event::AccessMode::Read))
+                        | notify::EventKind::Modify(notify::event::ModifyKind::Metadata(_)))
+                        && ev.paths.iter().any(|p| p.extension().map_or(true, |x| x == "desktop"))
+                }
+                Err(_) => false,
+            };
+            loop {
+                match rx.recv() {
+                    Ok(ev) if relevant(&ev) => {}
+                    Ok(_) => continue,
+                    Err(_) => break,
+                }
                 while rx.recv_timeout(Duration::from_millis(800)).is_ok() {}
                 let apps = apps::load_apps();
                 if t.queue(move |b| b.set_apps(apps)).is_err() {
@@ -342,6 +364,14 @@ impl qobject::Backend {
     }
 
     fn set_apps(mut self: Pin<&mut Self>, apps: Vec<App>) {
+        let same = {
+            let old = &self.rust().apps;
+            old.len() == apps.len()
+                && old.iter().zip(&apps).all(|(a, b)| a.id == b.id && a.name == b.name && a.icon == b.icon && a.subtitle == b.subtitle)
+        };
+        if same {
+            return; // nada mudou: não mexer nos resultados à vista
+        }
         {
             let mut me = self.as_mut().rust_mut();
             me.new_apps.update(&apps);

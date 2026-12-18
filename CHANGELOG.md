@@ -5,6 +5,16 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.1.1] — 2026-12-18
+### Corrigido
+- A seleção saltava para o início e não acompanhava o rato: a vigilância das pastas de aplicações (1.1.0)
+  reagia também às leituras dos `.desktop`, e cada releitura da lista gerava novas leituras. A lista de
+  resultados estava sempre a ser refeita (a última linha alternava entre um ficheiro e a pesquisa na web)
+  e o Searchlight gastava CPU sem parar. Agora só contam ficheiros `.desktop` criados, apagados,
+  renomeados ou escritos, e os resultados só são refeitos se a lista de apps mudou mesmo.
+- Quando os resultados mudam sem se escrever nada (ficheiros do Baloo a chegar, apps instaladas), a
+  seleção fica na linha onde estava em vez de voltar ao topo.
+
 ## [1.1.0] — 2026-12-18
 ### Adicionado
 - As apps aparecem no Searchlight logo depois de instaladas (e desaparecem logo depois de removidas):
