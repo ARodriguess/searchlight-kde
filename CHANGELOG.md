@@ -3,7 +3,24 @@
 Versões no formato MAJOR.MINOR.PATCH:
 - **MINOR** sobe quando há funcionalidades novas;
 - **PATCH** sobe com correções;
-- **MAJOR** fica em 0 até a app estar estável (1.0.0).
+- **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
+
+## [1.0.0] — 2026-12-18
+### Alterado
+- Reescrito em Rust (CXX-Qt + QML) em vez de Python/PySide6: arranque mais rápido (sem os ~230 ms
+  de carregar o PySide6) e um único executável com a interface embutida.
+- A pesquisa de ficheiros no Baloo corre numa thread à parte, por isso a escrita nunca encrava.
+- Os ícones passam a vir do Kirigami (ícones do tema; os monocromáticos seguem a cor do texto).
+### Adicionado
+- Cores do tema do Plasma: a caixa, o texto e o destaque seguem o esquema de cores do sistema e
+  mudam na hora quando se troca de tema. Opção "Usar as cores do tema do Plasma" (`follow_theme`),
+  ligada por omissão; desligada, volta o modo claro/escuro manual.
+- Cantos do KWin: se o efeito Rounded Corners (`kwin4_effect_shapecorners`) estiver ativo, a caixa e o
+  desfoque usam o mesmo raio das janelas (`[Round-Corners] Size` no `kwinrc`). Opção "Usar os cantos do
+  KWin" (`follow_corners`), ligada por omissão; volta a ler o raio sempre que o Searchlight abre.
+- Ícones de ficheiros pelo tipo (PDF, documentos, pastas…).
+### Removido
+- `searchlight.py` e a dependência do PySide6.
 
 ## [0.4.2] — 2026-12-05
 ### Corrigido

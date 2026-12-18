@@ -1,0 +1,491 @@
+//! O objeto `Backend` que a interface QML usa: pesquisa, ativar resultados, definições,
+//! instância única, substituição do KRunner e desfoque.
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(QString, results)]
+        #[qproperty(QString, options)]
+        #[qproperty(QString, status)]
+        #[qproperty(QString, version)]
+        #[qproperty(i32, kwin_radius, cxx_name = "kwinRadius")]
+        type Backend = super::BackendRust;
+
+        #[qinvokable]
+        fn start(self: Pin<&mut Backend>);
+
+        #[qinvokable]
+        fn search(self: Pin<&mut Backend>, text: &QString);
+
+        #[qinvokable]
+        fn activate(self: Pin<&mut Backend>, index: i32);
+
+        #[qinvokable]
+        #[cxx_name = "setConfig"]
+        fn set_config(self: Pin<&mut Backend>, key: &QString, json: &QString);
+
+        #[qinvokable]
+        #[cxx_name = "refreshCorners"]
+        fn refresh_corners(self: Pin<&mut Backend>);
+
+        #[qinvokable]
+        #[cxx_name = "updateBlur"]
+        fn update_blur(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool);
+
+        #[qsignal]
+        #[cxx_name = "hideRequested"]
+        fn hide_requested(self: Pin<&mut Backend>);
+
+        #[qsignal]
+        #[cxx_name = "settingsRequested"]
+        fn settings_requested(self: Pin<&mut Backend>);
+
+        #[qsignal]
+        #[cxx_name = "toggleRequested"]
+        fn toggle_requested(self: Pin<&mut Backend>);
+
+        #[qsignal]
+        #[cxx_name = "openRequested"]
+        fn open_requested(self: Pin<&mut Backend>, text: QString);
+
+        #[qsignal]
+        #[cxx_name = "openClipboardRequested"]
+        fn open_clipboard_requested(self: Pin<&mut Backend>);
+
+        #[qsignal]
+        #[cxx_name = "copyRequested"]
+        fn copy_requested(self: Pin<&mut Backend>, text: QString);
+
+        #[qsignal]
+        #[cxx_name = "quitRequested"]
+        fn quit_requested(self: Pin<&mut Backend>);
+    }
+
+    impl cxx_qt::Threading for Backend {}
+}
+
+use crate::apps::{self, App};
+use crate::blur::Blur;
+use crate::config::{self, Config};
+use crate::{calc, corners, krunner, launch};
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::Read;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const GEAR_ICON: (&str, &str) = ("configure", "preferences-system");
+
+#[derive(Clone, Serialize)]
+pub struct Item {
+    kind: &'static str,
+    title: String,
+    subtitle: String,
+    icon: String,
+    fallback: String,
+    #[serde(skip)]
+    data: String,
+}
+
+/// Nome de ícone para o Kirigami.Icon: caminhos absolutos passam a URL, extensões saem.
+fn icon_source(name: &str) -> String {
+    if name.starts_with('/') {
+        return format!("file://{name}");
+    }
+    for ext in [".png", ".svg", ".svgz", ".xpm"] {
+        if let Some(s) = name.strip_suffix(ext) {
+            return s.to_string();
+        }
+    }
+    name.to_string()
+}
+
+fn item(kind: &'static str, title: &str, subtitle: &str, icon: &str, fallback: &str, data: &str) -> Item {
+    Item {
+        kind,
+        title: title.into(),
+        subtitle: subtitle.into(),
+        icon: icon_source(icon),
+        fallback: fallback.into(),
+        data: data.into(),
+    }
+}
+
+pub fn socket_path() -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    // o mesmo caminho que o QLocalServer da versão em Python usava,
+    // para que `searchlight --quit` também feche uma versão antiga
+    let uid = std::fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(0);
+    let tmp = std::env::var("TMPDIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/tmp".into());
+    Path::new(&tmp).join(format!("searchlight-kde-{uid}"))
+}
+
+pub struct BackendRust {
+    results: QString,
+    options: QString,
+    status: QString,
+    version: QString,
+    kwin_radius: i32,
+    cfg: Config,
+    items: Vec<Item>,
+    apps: Arc<Vec<App>>,
+    usage: HashMap<String, i64>,
+    baloo: Option<PathBuf>,
+    search_gen: Arc<AtomicU64>,
+    save_gen: Arc<AtomicU64>,
+    krunner: Option<zbus::Connection>,
+    blur: Option<Blur>,
+    started: bool,
+}
+
+impl Default for BackendRust {
+    fn default() -> Self {
+        let cfg = config::load();
+        let usage = std::fs::read_to_string(config::usage_file())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        Self {
+            results: QString::from("[]"),
+            options: QString::from(&serde_json::to_string(&cfg).unwrap_or_default()),
+            status: QString::from(krunner::OFF),
+            version: QString::from(crate::VERSION),
+            kwin_radius: -1,
+            cfg,
+            items: Vec::new(),
+            apps: Arc::new(apps::load_apps()),
+            usage,
+            baloo: launch::which("baloosearch6").or_else(|| launch::which("baloosearch")),
+            search_gen: Arc::new(AtomicU64::new(0)),
+            save_gen: Arc::new(AtomicU64::new(0)),
+            krunner: None,
+            blur: None,
+            started: false,
+        }
+    }
+}
+
+fn mime_icon(path: &Path) -> (String, String) {
+    if path.is_dir() {
+        return ("folder".into(), "folder".into());
+    }
+    match mime_guess::from_path(path).first() {
+        Some(m) => {
+            let top = m.type_().as_str();
+            let fallback = match top {
+                "text" | "image" | "audio" | "video" => format!("{top}-x-generic"),
+                _ => "unknown".into(),
+            };
+            (m.essence_str().replace('/', "-"), fallback)
+        }
+        None => ("unknown".into(), "unknown".into()),
+    }
+}
+
+/// Corre o baloosearch com um limite de tempo e devolve os ficheiros encontrados.
+fn search_files(baloo: &Path, query: &str) -> Vec<Item> {
+    let Ok(mut child) = Command::new(baloo)
+        .args(["-l", "5", query])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return Vec::new();
+    };
+    let deadline = Instant::now() + Duration::from_millis(600);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Vec::new();
+            }
+        }
+    }
+    let mut out = String::new();
+    if let Some(mut so) = child.stdout.take() {
+        let _ = so.read_to_string(&mut out);
+    }
+    let home = std::env::var("HOME").unwrap_or_default();
+    out.lines()
+        .map(str::trim)
+        .filter(|p| p.starts_with('/') && Path::new(p).exists())
+        .map(|p| {
+            let path = Path::new(p);
+            let (icon, fallback) = mime_icon(path);
+            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let dir = path.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
+            let shown = match dir.strip_prefix(&home) {
+                Some(rest) if !home.is_empty() => format!("~{rest}"),
+                _ => dir,
+            };
+            item("file", &name, &shown, &icon, &fallback, p)
+        })
+        .collect()
+}
+
+impl qobject::Backend {
+    fn set_items(mut self: Pin<&mut Self>, items: Vec<Item>) {
+        let json = serde_json::to_string(&items).unwrap_or_else(|_| "[]".into());
+        self.as_mut().rust_mut().items = items;
+        self.set_results(QString::from(&json));
+    }
+
+    pub fn start(mut self: Pin<&mut Self>) {
+        if self.rust().started {
+            return;
+        }
+        self.as_mut().rust_mut().started = true;
+
+        // instância única: outras execuções mandam "toggle" ou "quit" por este socket
+        let path = socket_path();
+        let _ = std::fs::remove_file(&path);
+        match UnixListener::bind(&path) {
+            Ok(listener) => {
+                let t = self.qt_thread();
+                std::thread::spawn(move || {
+                    for conn in listener.incoming().flatten() {
+                        let mut conn = conn;
+                        let _ = conn.set_read_timeout(Some(Duration::from_millis(300)));
+                        let mut buf = [0u8; 32];
+                        let n = conn.read(&mut buf).unwrap_or(0);
+                        let res = match buf[..n].trim_ascii() {
+                            b"toggle" => t.queue(|b| b.toggle_requested()),
+                            b"quit" => t.queue(|b| b.quit_requested()),
+                            _ => Ok(()),
+                        };
+                        if res.is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+            Err(e) => eprintln!("searchlight: não foi possível abrir {}: {e}", path.display()),
+        }
+
+        // recarregar a lista de apps de 5 em 5 minutos (apps instaladas entretanto)
+        let t = self.qt_thread();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(300));
+            let apps = Arc::new(apps::load_apps());
+            if t.queue(move |b| b.rust_mut().apps = apps).is_err() {
+                break;
+            }
+        });
+
+        if std::env::var("QT_QPA_PLATFORM").as_deref() == Ok("xcb") {
+            self.as_mut().rust_mut().blur = Blur::new();
+        }
+        self.sync_krunner();
+    }
+
+    fn sync_krunner(mut self: Pin<&mut Self>) {
+        let want = config::get_bool(&self.rust().cfg, "replace_krunner");
+        let has = self.rust().krunner.is_some();
+        let status = if want && !has {
+            match krunner::enable(self.qt_thread()) {
+                Ok(conn) => {
+                    self.as_mut().rust_mut().krunner = Some(conn);
+                    krunner::ACTIVE.to_string()
+                }
+                Err(msg) => msg,
+            }
+        } else if !want {
+            self.as_mut().rust_mut().krunner = None; // larga o nome org.kde.krunner
+            krunner::OFF.to_string()
+        } else {
+            krunner::ACTIVE.to_string()
+        };
+        self.set_status(QString::from(&status));
+    }
+
+    pub fn search(mut self: Pin<&mut Self>, text: &QString) {
+        let text = text.to_string();
+        let gen = self.rust().search_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let trimmed = text.trim().to_string();
+        let q = trimmed.to_lowercase();
+        let mut res = Vec::new();
+        if q.is_empty() {
+            self.set_items(res);
+            return;
+        }
+        if let Some(cmd) = text.trim_start().strip_prefix('>') {
+            let cmd = cmd.trim();
+            if !cmd.is_empty() {
+                res.push(item("command", cmd, "Correr comando", "utilities-terminal", "system-run", cmd));
+            }
+            self.set_items(res);
+            return;
+        }
+        if q.chars().count() >= 3
+            && ["searchlight", "definições", "definicoes", "configurar", "settings"]
+                .iter()
+                .any(|w| w.starts_with(&q))
+        {
+            res.push(item(
+                "settings",
+                "Definições do Searchlight",
+                "Opacidade, escurecer o fundo, tamanho…",
+                GEAR_ICON.0,
+                GEAR_ICON.1,
+                "",
+            ));
+        }
+        if let Some(v) = calc::calculate(&q) {
+            let sub = format!("{trimmed} =  · Enter para copiar");
+            res.push(item("calc", &v, &sub, "accessories-calculator", "applications-education-mathematics", &v));
+        }
+
+        let max = config::get_usize(&self.rust().cfg, "max_results", 8);
+        {
+            let me = self.rust();
+            let mut scored: Vec<(i64, &App)> = me
+                .apps
+                .iter()
+                .filter_map(|a| {
+                    let s = apps::score(a, &q) as i64;
+                    (s > 0).then(|| (s + me.usage.get(&a.id).copied().unwrap_or(0).min(20), a))
+                })
+                .collect();
+            scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase())));
+            for (_, a) in scored.into_iter().take(max) {
+                res.push(item("app", &a.name, &a.subtitle, &a.icon, "application-x-executable", &a.id));
+            }
+        }
+        if !config::get_str(&self.rust().cfg, "web_search").is_empty() {
+            res.push(item(
+                "web",
+                &format!("Pesquisar «{trimmed}» na web"),
+                "Navegador",
+                "internet-web-browser",
+                "applications-internet",
+                &trimmed,
+            ));
+        }
+        self.as_mut().set_items(res);
+
+        // ficheiros (Baloo): numa thread, depois de uma pausa curta na escrita
+        let baloo = self.rust().baloo.clone();
+        if let Some(baloo) = baloo.filter(|_| config::get_bool(&self.rust().cfg, "file_search") && q.chars().count() >= 3) {
+            let gen_now = self.rust().search_gen.clone();
+            let t = self.qt_thread();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(180));
+                if gen_now.load(Ordering::SeqCst) != gen {
+                    return; // o utilizador entretanto continuou a escrever
+                }
+                let files = search_files(&baloo, &trimmed);
+                if !files.is_empty() {
+                    let _ = t.queue(move |b| b.add_files(gen, files));
+                }
+            });
+        }
+    }
+
+    fn add_files(self: Pin<&mut Self>, gen: u64, files: Vec<Item>) {
+        if self.rust().search_gen.load(Ordering::SeqCst) != gen {
+            return;
+        }
+        let mut res: Vec<Item> = self.rust().items.iter().filter(|r| r.kind != "file").cloned().collect();
+        let idx = if res.last().is_some_and(|r| r.kind == "web") { res.len() - 1 } else { res.len() };
+        res.splice(idx..idx, files);
+        self.set_items(res);
+    }
+
+    pub fn activate(mut self: Pin<&mut Self>, index: i32) {
+        let Some(it) = usize::try_from(index).ok().and_then(|i| self.rust().items.get(i).cloned()) else {
+            return;
+        };
+        match it.kind {
+            "app" => self.as_mut().launch_app(&it.data),
+            "file" => launch::detach(&["xdg-open", &it.data]),
+            "web" => {
+                let url = config::get_str(&self.rust().cfg, "web_search").replace("{}", &launch::url_quote(&it.data));
+                launch::detach(&["xdg-open", &url]);
+            }
+            "command" => launch::detach(&["sh", "-c", &it.data]),
+            "calc" => self.as_mut().copy_requested(QString::from(&it.data)),
+            "settings" => {
+                self.settings_requested();
+                return;
+            }
+            _ => {}
+        }
+        self.hide_requested();
+    }
+
+    fn launch_app(mut self: Pin<&mut Self>, id: &str) {
+        let Some(app) = self.rust().apps.iter().find(|a| a.id == id).cloned() else { return };
+        let mut me = self.as_mut().rust_mut();
+        *me.usage.entry(id.to_string()).or_insert(0) += 1;
+        let json = serde_json::to_string(&me.usage).unwrap_or_default();
+        let _ = std::fs::create_dir_all(config::data_dir()).and_then(|_| std::fs::write(config::usage_file(), json));
+        launch::launch_app(&app);
+    }
+
+    pub fn set_config(mut self: Pin<&mut Self>, key: &QString, json: &QString) {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&json.to_string()) else { return };
+        let key = key.to_string();
+        if self.rust().cfg.get(&key) == Some(&value) {
+            return;
+        }
+        self.as_mut().rust_mut().cfg.insert(key.clone(), value);
+        let snapshot = self.rust().cfg.clone();
+        let text = serde_json::to_string(&snapshot).unwrap_or_default();
+        self.as_mut().set_options(QString::from(&text));
+
+        // gravar só quando se parar de mexer (os sliders mandam muitos valores)
+        let save_gen = self.rust().save_gen.clone();
+        let gen = save_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            if save_gen.load(Ordering::SeqCst) == gen {
+                config::save(&snapshot);
+            }
+        });
+
+        if key == "replace_krunner" {
+            self.sync_krunner();
+        }
+    }
+
+    /// Volta a ler o raio do efeito do KWin (numa thread: fala com o KWin por D-Bus).
+    pub fn refresh_corners(self: Pin<&mut Self>) {
+        let t = self.qt_thread();
+        std::thread::spawn(move || {
+            let r = corners::kwin_radius();
+            let _ = t.queue(move |b| {
+                if *b.kwin_radius() != r {
+                    b.set_kwin_radius(r);
+                }
+            });
+        });
+    }
+
+    pub fn update_blur(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool) {
+        if let Some(blur) = self.as_mut().rust_mut().blur.as_mut() {
+            if on {
+                blur.apply(x, y, w, h, r);
+            } else {
+                blur.clear();
+            }
+        }
+    }
+}

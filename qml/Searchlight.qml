@@ -1,16 +1,37 @@
 import QtQuick
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import org.searchlight
 
 // A janela cobre o ecrã inteiro: o fundo escurece (opcional) e a caixa
 // fica sempre no mesmo sítio. Clicar fora da caixa fecha o Searchlight.
 Window {
     id: win
-    readonly property var cfg: backend.config
-    readonly property bool dark: cfg.dark
-    readonly property color fg: dark ? "#ffffff" : "#1e1e1e"
-    readonly property color fgDim: dark ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.55)
-    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
-    readonly property color accent: "#3584e4"
+    readonly property var cfg: JSON.parse(backend.options)
+
+    // ---- cores: por omissão vêm do esquema de cores do Plasma (Kirigami.Theme) e
+    // mudam sozinhas quando se troca de tema; com follow_theme desligado usa-se o modo manual.
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+    readonly property bool follow: cfg.follow_theme !== false
+    readonly property color themeBg: Kirigami.Theme.backgroundColor
+    readonly property bool dark: follow ? (0.299 * themeBg.r + 0.587 * themeBg.g + 0.114 * themeBg.b) < 0.5
+                                        : !!cfg.dark
+    readonly property color fg: follow ? Kirigami.Theme.textColor : (dark ? "#ffffff" : "#1e1e1e")
+    readonly property color accent: follow ? Kirigami.Theme.highlightColor : "#3584e4"
+    readonly property color accentText: follow ? Kirigami.Theme.highlightedTextColor : "white"
+    readonly property color cardBg: follow ? themeBg : (dark ? Qt.rgba(0.14, 0.14, 0.14, 1) : Qt.rgba(0.98, 0.98, 0.98, 1))
+    readonly property color fgDim: alpha(fg, 0.55)
+    readonly property color line: alpha(fg, 0.08)
+    readonly property color hover: alpha(fg, dark ? 0.12 : 0.08)
+    readonly property color selection: follow ? alpha(accent, 0.35) : alpha(fg, dark ? 0.10 : 0.07)
+    function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+
+    // ---- cantos: os do efeito Rounded Corners do KWin, se estiver ativo e a opção ligada
+    readonly property bool kwinCorners: backend.kwinRadius >= 0
+    readonly property bool followCorners: kwinCorners && cfg.follow_corners !== false
+    readonly property int radius: followCorners ? backend.kwinRadius : cfg.radius
+
     readonly property int maxRows: cfg.max_visible_rows || 9
     readonly property int rowHeight: 52
     property bool settingsOpen: false
@@ -40,6 +61,7 @@ Window {
             show()
             fadeIn.restart()
         }
+        backend.refreshCorners()
         settingsOpen = false
         input.text = text
         input.cursorPosition = text.length
@@ -53,10 +75,49 @@ Window {
 
     onActiveChanged: if (!active && visible) hide()
 
+    onClosing: (close) => { close.accepted = false; hide() }
+
+    Backend { id: backend }
+
     Connections {
         target: backend
         function onHideRequested() { win.hide() }
         function onSettingsRequested() { win.settingsOpen = true }
+        function onToggleRequested() { win.toggle() }
+        function onOpenRequested(text) { win.openWith(text) }
+        function onOpenClipboardRequested() {
+            clipboard.text = ""
+            clipboard.paste()
+            win.openWith(clipboard.text.trim())
+        }
+        function onCopyRequested(text) {
+            clipboard.text = text
+            clipboard.selectAll()
+            clipboard.copy()
+        }
+        function onQuitRequested() { Qt.quit() }
+    }
+
+    // área de transferência (o QML não tem acesso direto; um TextEdit escondido serve)
+    TextEdit { id: clipboard; visible: false }
+
+    // ---- desfoque do KWin por trás da caixa (pedido ao backend em píxeis do dispositivo)
+    function updateBlur() {
+        if (!visible) return
+        const d = Screen.devicePixelRatio
+        backend.updateBlur(Math.round(card.x * d), Math.round(card.y * d),
+                           Math.round(card.width * d), Math.round(card.height * d),
+                           Math.round(win.radius * d), !!cfg.blur)
+    }
+    Timer { id: blurTimer; interval: 30; onTriggered: win.updateBlur() }
+    onVisibleChanged: if (visible) blurTimer.restart()
+    onCfgChanged: Qt.callLater(updateBlur)
+    onRadiusChanged: Qt.callLater(updateBlur)
+
+    Component.onCompleted: {
+        backend.start()
+        backend.refreshCorners()
+        if (Qt.application.arguments.indexOf("--daemon") < 0) Qt.callLater(toggle)
     }
 
     // ---------------------------------------------------------------- fundo
@@ -111,7 +172,7 @@ Window {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width; height: 4; radius: 2
-                color: win.dark ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(0, 0, 0, 0.12)
+                color: win.alpha(win.fg, 0.15)
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -133,7 +194,7 @@ Window {
                     let p = Math.max(0, Math.min(1, (mx - 6) / track.width))
                     let v = sl.from + p * (sl.to - sl.from)
                     v = Math.round(v / sl.step) * sl.step
-                    backend.setConfig(sl.key, Number(v.toFixed(4)))
+                    backend.setConfig(sl.key, JSON.stringify(Number(v.toFixed(4))))
                 }
                 onPressed: (m) => setFrom(m.x)
                 onPositionChanged: (m) => { if (pressed) setFrom(m.x) }
@@ -160,7 +221,7 @@ Window {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: 44; height: 24; radius: 12
-            color: sw.on ? win.accent : (win.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.15))
+            color: sw.on ? win.accent : win.alpha(win.fg, win.dark ? 0.18 : 0.15)
             Behavior on color { ColorAnimation { duration: 120 } }
             Rectangle {
                 width: 20; height: 20; radius: 10
@@ -172,7 +233,7 @@ Window {
         }
         MouseArea {
             anchors.fill: parent
-            onClicked: backend.setConfig(sw.key, !sw.on)
+            onClicked: backend.setConfig(sw.key, JSON.stringify(!sw.on))
         }
     }
 
@@ -184,11 +245,14 @@ Window {
         x: (win.width - width) / 2
         y: Math.round(win.height * cfg.top)
         height: column.implicitHeight
-        radius: cfg.radius
-        color: win.dark ? Qt.rgba(0.14, 0.14, 0.14, cfg.opacity)
-                        : Qt.rgba(0.98, 0.98, 0.98, cfg.opacity)
+        radius: win.radius
+        color: win.alpha(win.cardBg, cfg.opacity)
         border.width: 1
-        border.color: win.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
+        border.color: win.alpha(win.fg, 0.10)
+        onXChanged: Qt.callLater(win.updateBlur)
+        onYChanged: Qt.callLater(win.updateBlur)
+        onWidthChanged: Qt.callLater(win.updateBlur)
+        onHeightChanged: Qt.callLater(win.updateBlur)
 
         // impede que cliques na caixa cheguem ao fundo (que fecha a janela)
         MouseArea { anchors.fill: parent }
@@ -202,14 +266,15 @@ Window {
                 width: parent.width
                 height: 64
 
-                Image {
+                Kirigami.Icon {
                     id: searchIcon
                     anchors.left: parent.left
                     anchors.leftMargin: 22
                     anchors.verticalCenter: parent.verticalCenter
                     width: 24; height: 24
-                    sourceSize: Qt.size(48, 48)
-                    source: "image://icons/" + encodeURIComponent("edit-find-symbolic|system-search-symbolic|edit-find")
+                    source: "search"
+                    fallback: "edit-find"
+                    color: win.fg
                     opacity: 0.7
                 }
 
@@ -223,7 +288,7 @@ Window {
                     font.pixelSize: 22
                     color: win.fg
                     selectionColor: win.accent
-                    selectedTextColor: "white"
+                    selectedTextColor: win.accentText
                     clip: true
                     focus: true
 
@@ -267,13 +332,14 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 36; height: 36; radius: 18
                     color: win.settingsOpen || gearMouse.containsMouse
-                           ? (win.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
+                           ? win.hover
                            : "transparent"
-                    Image {
+                    Kirigami.Icon {
                         anchors.centerIn: parent
                         width: 20; height: 20
-                        sourceSize: Qt.size(40, 40)
-                        source: "image://icons/" + encodeURIComponent("configure|preferences-system-symbolic|emblem-system-symbolic|preferences-system")
+                        source: "configure"
+                        fallback: "preferences-system"
+                        color: win.fg
                         opacity: 0.75
                     }
                     MouseArea {
@@ -310,18 +376,24 @@ Window {
                     format: (v) => Math.round(v) + " px"
                 }
                 SlSlider { label: "Distância ao topo"; key: "top"; from: 0.05; to: 0.5 }
+                SlSwitch {
+                    label: "Usar os cantos do KWin (" + backend.kwinRadius + " px)"; key: "follow_corners"
+                    visible: win.kwinCorners
+                }
                 SlSlider {
                     label: "Cantos arredondados"; key: "radius"; from: 0; to: 32; step: 1
+                    visible: !win.followCorners
                     format: (v) => Math.round(v) + " px"
                 }
-                SlSwitch { label: "Tema escuro"; key: "dark" }
+                SlSwitch { label: "Usar as cores do tema do Plasma"; key: "follow_theme" }
+                SlSwitch { label: "Tema escuro"; key: "dark"; visible: !win.follow }
                 SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
                 SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
                 SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
                 Text {
                     width: parent.width
                     visible: !!win.cfg.replace_krunner
-                    text: backend.krunnerStatus
+                    text: backend.status
                     color: win.fgDim
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
@@ -345,7 +417,7 @@ Window {
                 bottomMargin: 8
                 interactive: false
                 clip: true
-                model: backend.results
+                model: JSON.parse(backend.results)
                 currentIndex: 0
                 highlightMoveDuration: 80
 
@@ -355,7 +427,7 @@ Window {
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
                         radius: 10
-                        color: win.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.07)
+                        color: win.selection
                     }
                 }
 
@@ -380,14 +452,13 @@ Window {
                         onClicked: backend.activate(index)
                     }
 
-                    Image {
+                    Kirigami.Icon {
                         id: icon
                         x: 22
                         anchors.verticalCenter: parent.verticalCenter
                         width: 32; height: 32
-                        sourceSize: Qt.size(64, 64)
                         source: modelData.icon
-                        asynchronous: true
+                        fallback: modelData.fallback
                     }
 
                     Column {

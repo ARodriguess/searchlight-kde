@@ -3,12 +3,18 @@
 Versão: ver `VERSION` ou `searchlight --version`. Histórico de alterações em `CHANGELOG.md`.
 
 Lançador centrado, translúcido e com desfoque, ao estilo da extensão Search Light do GNOME.
+Escrito em Rust (lógica) e QML (interface), através da [CXX-Qt](https://github.com/KDAB/cxx-qt).
+Por omissão usa as cores e os ícones do tema do Plasma, e muda sozinho quando trocas de tema.
+Se tiveres o efeito [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) ativo,
+a caixa usa o mesmo raio dos cantos das janelas.
 
 ## Instalar
 ```
 cd searchlight-kde
 sh install.sh
 ```
+Precisa de `rust`, `qt6-base`, `qt6-declarative` e `kirigami` (o `install.sh` instala os que faltarem).
+A compilação fica em `~/.cache/searchlight-build`; a primeira demora alguns minutos.
 Depois: **Definições do Sistema → Teclado → Atalhos → Adicionar novo → Comando**, comando
 `~/.local/bin/searchlight`, e atribui o atalho (ex.: Super+Espaço). Se quiseres usar a tecla Super
 sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
@@ -44,7 +50,7 @@ Para voltar ao KRunner: desliga a opção no Searchlight e corre
 
 ## Configurar
 Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar a opacidade,
-o escurecimento do fundo, a largura, a posição, os cantos e o tema. Aplica na hora e fica gravado.
+o escurecimento do fundo, a largura, a posição, os cantos e o tema (cores do Plasma ou claro/escuro manual). Aplica na hora e fica gravado.
 Esc fecha o painel de definições.
 
 Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app depois com
@@ -54,18 +60,32 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 |---|---|
 | `width` | largura da caixa |
 | `top` | distância ao topo (0.22 = 22 % do ecrã) |
-| `dark` | `true` escuro, `false` claro |
+| `follow_theme` | `true` usa as cores do esquema do Plasma; `false` usa `dark` |
+| `dark` | `true` escuro, `false` claro (só quando `follow_theme` está desligado) |
 | `opacity` | opacidade da caixa (menos = mais vidro) |
 | `dim` | quanto escurece o ecrã por trás (0 = nada, 0.8 = quase preto) |
 | `max_visible_rows` | resultados visíveis de uma vez |
-| `radius` | cantos arredondados |
+| `radius` | cantos arredondados (quando não segue o KWin) |
+| `follow_corners` | `true` usa o raio do efeito Rounded Corners do KWin, se estiver ativo |
 | `blur` | desfoque do KWin por trás |
 | `max_results` | número máximo de apps |
 | `file_search` | pesquisar ficheiros no Baloo |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
 | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
 
-O aspeto está todo em `~/.local/share/searchlight/app/Searchlight.qml`, se quiseres mexer.
+O aspeto está todo em `qml/Searchlight.qml`. Fica embutido no executável, por isso depois de
+mexer é preciso voltar a correr o `install.sh`.
+
+## Estrutura do código
+- `src/main.rs` — arranque, instância única, `--quit`/`--version`
+- `src/backend.rs` — objeto `Backend` usado pelo QML (pesquisa, ativar, definições, desfoque)
+- `src/apps.rs` — leitura dos `.desktop` e pontuação
+- `src/calc.rs` — calculadora (com testes: `cargo test`)
+- `src/krunner.rs` — substituição do KRunner por D-Bus (zbus)
+- `src/corners.rs` — raio do efeito Rounded Corners do KWin
+- `src/blur.rs` — desfoque do KWin (X11/XWayland, x11rb)
+- `src/launch.rs` — lançar apps, ficheiros e comandos
+- `qml/Searchlight.qml` — interface
 
 ## Notas
 - Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
@@ -73,5 +93,5 @@ O aspeto está todo em `~/.local/share/searchlight/app/Searchlight.qml`, se quis
 - O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
 - Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em
   Definições → Gestão de janelas → Comportamento das janelas.
-- Desinstalar: `rm -r ~/.local/share/searchlight ~/.local/bin/searchlight ~/.config/searchlight.json
+- Desinstalar: `rm -r ~/.local/share/searchlight ~/.cache/searchlight-build ~/.local/bin/searchlight ~/.config/searchlight.json
   ~/.local/share/applications/searchlight.desktop ~/.config/autostart/searchlight.desktop`
