@@ -86,8 +86,12 @@ Window {
             // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
             waitingFrame = true
             placed = false
+            // invisível para o KWin até estar tudo pronto (posição, conteúdo e desfoque): sem isto
+            // via-se um fotograma preto e o desfoque antes da caixa
+            backend.revealWindow(false)
             backend.prepareWindow()
             show()
+            backend.revealWindow(false)     // na 1.ª abertura a janela X só existe depois de show()
             coverTries = 0
             // pedir já o ecrã inteiro: o KWin põe a janela na área livre (abaixo do painel)
             requestCover()
@@ -161,22 +165,23 @@ Window {
             placed = true
             // o desfoque é desenhado pelo KWin logo que é pedido: pedi-lo só depois de o Qt
             // desenhar o conteúdo (agora visível), senão aparece antes do contorno da caixa
-            blurFrames = 2
-            blurFallback.restart()
+            updateBlur()
+            revealFrames = 3
+            revealFallback.restart()
         }
     }
-    // fotogramas a esperar antes de pedir o desfoque (um que já estivesse a ser desenhado ainda
-    // não tem o conteúdo); limite de 100 ms se o Qt não desenhar mais nada
-    property int blurFrames: 0
-    function blurNow(force) {
-        if (blurFrames <= 0) return
-        if (!force && --blurFrames > 0) return
-        blurFrames = 0
-        blurFallback.stop()
-        updateBlur()
+    // fotogramas a esperar, com o conteúdo já visível, antes de mostrar a janela (o que o Qt desenha
+    // chega ao ecrã uns fotogramas depois, via XWayland); limite de 120 ms
+    property int revealFrames: 0
+    function revealNow(force) {
+        if (revealFrames <= 0) return
+        if (!force && --revealFrames > 0) return
+        revealFrames = 0
+        revealFallback.stop()
+        backend.revealWindow(true)
     }
-    Timer { id: blurFallback; interval: 100; onTriggered: win.blurNow(true) }
-    onFrameSwapped: { firstFrame(); blurNow(false) }
+    Timer { id: revealFallback; interval: 120; onTriggered: win.revealNow(true) }
+    onFrameSwapped: { firstFrame(); revealNow(false) }
     onXChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
     onYChanged: {
         if (!placed) checkPlaced(false)     // o KWin acabou de mudar a janela de sítio

@@ -7,6 +7,16 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.4.4] — 2026-12-18
+### Corrigido
+- Com uma janela aberta, ao abrir ainda aparecia um fotograma preto e depois o desfoque sozinho, antes da
+  caixa e do fundo escurecido. A janela passa a começar totalmente transparente para o KWin
+  (`_NET_WM_WINDOW_OPACITY` 0) enquanto é posta no sítio e desenhada, e só fica opaca quando o conteúdo
+  já está no ecrã: fundo, caixa e desfoque aparecem juntos.
+### Alterado
+- O efeito de abertura do KWin (Desvanecer, Escala…) deixa de se ver, porque a janela começa invisível;
+  o efeito de fecho continua a funcionar.
+
 ## [1.4.3] — 2026-12-18
 ### Corrigido
 - Com o efeito Rounded Corners do KWin ativo, apareciam cantos arredondados e um contorno à volta do ecrã

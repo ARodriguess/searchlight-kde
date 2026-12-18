@@ -1,6 +1,6 @@
 [package]
 name = "searchlight"
-version = "1.4.3"
+version = "1.4.4"
 edition = "2021"
 description = "Lançador centrado para o KDE Plasma, ao estilo do Search Light"
 license = "MIT"

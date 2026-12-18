@@ -52,6 +52,10 @@ pub mod qobject {
         fn cover_screen(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32);
 
         #[qinvokable]
+        #[cxx_name = "revealWindow"]
+        fn reveal_window(self: Pin<&mut Backend>, visible: bool);
+
+        #[qinvokable]
         #[cxx_name = "windowCovers"]
         fn window_covers(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32) -> bool;
 
@@ -678,6 +682,12 @@ impl qobject::Backend {
     pub fn cover_screen(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32) {
         if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
             x11.cover(x, y, w, h);
+        }
+    }
+
+    pub fn reveal_window(mut self: Pin<&mut Self>, visible: bool) {
+        if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
+            x11.set_opacity(visible);
         }
     }
 

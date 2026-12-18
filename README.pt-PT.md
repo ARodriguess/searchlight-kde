@@ -105,8 +105,8 @@ mexer é preciso voltar a correr o `install.sh`.
 - Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
   sem bibliotecas extra. As apps que lança voltam a usar Wayland normalmente.
 - O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
-- Os efeitos de abrir/fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. Como a janela
-  ocupa o ecrã, o efeito anima o fundo escurecido e a caixa juntos; o Desvanecer é o que fica mais natural.
+- Os efeitos de fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. O de abrir não se vê:
+  a janela começa invisível e aparece toda de uma vez quando está pronta, para o desfoque nunca surgir antes da caixa.
 - Enquanto o Searchlight está aberto, o menu global da janela anterior desaparece da barra de topo
   (o Plasma mostra o menu da janela ativa); volta ao fechar.
 - Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em

@@ -7,6 +7,16 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.4.4] — 2026-12-18
+### Fixed
+- With a window open, opening still showed a black frame and then the blur on its own before the box
+  and the dimmed background. The window now starts fully transparent to KWin (`_NET_WM_WINDOW_OPACITY` 0)
+  while it is placed and drawn, and only becomes opaque once the contents are on screen, so the
+  background, the box and the blur appear together.
+### Changed
+- KWin's opening effect (Fade, Scale…) is no longer visible, since the window starts invisible; the
+  closing effect still works.
+
 ## [1.4.3] — 2026-12-18
 ### Fixed
 - With the KWin Rounded Corners effect active, rounded corners and an outline appeared around the whole

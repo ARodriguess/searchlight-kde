@@ -18,6 +18,7 @@ pub struct X11 {
     name_atom: u32,
     state_atom: u32,
     moveresize_atom: u32,
+    opacity_atom: u32,
     skip_atoms: [u32; 3],
     window: Option<Window>,
 }
@@ -32,12 +33,13 @@ impl X11 {
         let name_atom = atom(b"_NET_WM_NAME")?;
         let state_atom = atom(b"_NET_WM_STATE")?;
         let moveresize_atom = atom(b"_NET_MOVERESIZE_WINDOW")?;
+        let opacity_atom = atom(b"_NET_WM_WINDOW_OPACITY")?;
         let skip_atoms = [
             atom(b"_NET_WM_STATE_SKIP_TASKBAR")?,
             atom(b"_NET_WM_STATE_SKIP_PAGER")?,
             atom(b"_KDE_NET_WM_STATE_SKIP_SWITCHER")?,
         ];
-        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, moveresize_atom, skip_atoms, window: None })
+        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, moveresize_atom, opacity_atom, skip_atoms, window: None })
     }
 
     /// Procura a janela do Searchlight: deste processo e com o título "Searchlight".
@@ -155,6 +157,15 @@ impl X11 {
             return true;
         };
         i32::from(pos.dst_x) == x && i32::from(pos.dst_y) == y && i32::from(geo.width) == w && i32::from(geo.height) == h
+    }
+
+    /// Opacidade da janela inteira no KWin (conteúdo e desfoque juntos): 0 enquanto a janela
+    /// aparece e é posta no sítio, 1 quando já está tudo desenhado.
+    pub fn set_opacity(&mut self, visible: bool) {
+        let Some(win) = self.window() else { return };
+        let value: u32 = if visible { u32::MAX } else { 0 };
+        let _ = self.conn.change_property32(PropMode::REPLACE, win, self.opacity_atom, AtomEnum::CARDINAL, &[value]);
+        let _ = self.conn.flush();
     }
 
     pub fn clear(&mut self) {

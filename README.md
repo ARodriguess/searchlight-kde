@@ -105,8 +105,8 @@ changing it you need to run `install.sh` again.
 - It runs through XWayland on purpose: that is how it can centre the window and ask KWin for blur
   without extra libraries. The apps it launches use Wayland as usual.
 - Blur needs the "Blur" effect turned on (System Settings → Window Management → Desktop Effects).
-- KWin's window open/close effects (Fade, Scale…) apply to Searchlight. Since the window covers the
-  screen, the effect animates the dimmed background and the box together; Fade looks the most natural.
+- KWin's window closing effects (Fade, Scale…) apply to Searchlight. The opening effect isn't visible:
+  the window starts invisible and appears all at once when it is ready, so the blur never shows before the box.
 - While Searchlight is open, the global menu of the previous window disappears from the top panel
   (Plasma shows the menu of the active window); it comes back when Searchlight closes.
 - If the window opens without keyboard focus, set "Focus stealing prevention" to "Low" in
