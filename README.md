@@ -27,6 +27,9 @@ sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
 - **Comandos** — `>comando` corre-o na shell
 - **Web** — última linha, abre no navegador
 
+Os resultados aparecem separados por tipo (pode desligar-se nas definições). Quando não cabem na caixa,
+aparece uma barra de deslocação e a lista desloca-se com a roda do rato.
+
 Teclas: ↑/↓ ou Tab para escolher, Enter para abrir, Esc para fechar. Fecha também ao clicar fora da caixa.
 
 ## Escrever no ambiente de trabalho (substituir o KRunner)
@@ -72,6 +75,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `max_results` | número máximo de apps |
 | `file_search` | pesquisar ficheiros no Baloo |
 | `suggest_new_apps` | sugerir as apps acabadas de instalar ao abrir |
+| `group_results` | separar os resultados por tipo, com cabeçalhos |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
 | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
 

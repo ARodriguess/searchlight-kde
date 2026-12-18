@@ -97,6 +97,7 @@ const GEAR_ICON: (&str, &str) = ("configure", "preferences-system");
 #[derive(Clone, Serialize)]
 pub struct Item {
     kind: &'static str,
+    group: &'static str,
     title: String,
     subtitle: String,
     icon: String,
@@ -119,8 +120,18 @@ fn icon_source(name: &str) -> String {
 }
 
 fn item(kind: &'static str, title: &str, subtitle: &str, icon: &str, fallback: &str, data: &str) -> Item {
+    let group = match kind {
+        "settings" => "Searchlight",
+        "calc" => "Calculadora",
+        "command" => "Comando",
+        "app" => "Aplicações",
+        "file" => "Ficheiros",
+        "web" => "Pesquisa na web",
+        _ => "",
+    };
     Item {
         kind,
+        group,
         title: title.into(),
         subtitle: subtitle.into(),
         icon: icon_source(icon),
@@ -430,7 +441,9 @@ impl qobject::Backend {
                         } else {
                             format!("Nova aplicação · {}", a.subtitle)
                         };
-                        res.push(item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id));
+                        let mut it = item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id);
+                        it.group = "Aplicações novas";
+                        res.push(it);
                     }
                 }
                 let shown = !res.is_empty();

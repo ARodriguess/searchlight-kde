@@ -5,6 +5,16 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.2.0] — 2026-12-18
+### Adicionado
+- Barra de deslocação vertical quando há mais resultados do que cabem na caixa; a lista desloca-se com a
+  roda do rato e acompanha as setas do teclado.
+- Resultados separados por tipo, como no KRunner: cabeçalhos "Aplicações", "Ficheiros", "Calculadora",
+  "Pesquisa na web"… Opção "Separar os resultados por tipo" (`group_results`), ligada por omissão.
+### Corrigido
+- `searchlight --quit` não fechava o Searchlight depois de a janela ter sido aberta (no Qt 6 o pedido de
+  saída era cancelado porque a janela recusa fechar, para se esconder). O `install.sh` disfarçava isto.
+
 ## [1.1.1] — 2026-12-18
 ### Corrigido
 - A seleção saltava para o início e não acompanhava o rato: a vigilância das pastas de aplicações (1.1.0)

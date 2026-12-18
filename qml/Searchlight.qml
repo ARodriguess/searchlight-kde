@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls.Basic as QQC
 import org.kde.kirigami as Kirigami
 import org.searchlight
 
@@ -8,6 +9,7 @@ import org.searchlight
 Window {
     id: win
     readonly property var cfg: JSON.parse(backend.options)
+    readonly property var results: JSON.parse(backend.results)
 
     // ---- cores: por omissão vêm do esquema de cores do Plasma (Kirigami.Theme) e
     // mudam sozinhas quando se troca de tema; com follow_theme desligado usa-se o modo manual.
@@ -41,7 +43,11 @@ Window {
     // linha escolhida (teclas/rato). Quando os resultados mudam sem se escrever nada
     // (ficheiros do Baloo, apps instaladas), a seleção fica nesta linha em vez de voltar ao topo.
     property int chosen: 0
-    function select(i) { chosen = i; list.currentIndex = i }
+    function select(i) {
+        chosen = i
+        list.currentIndex = i
+        list.positionViewAtIndex(i, ListView.Contain) // teclas: a lista desliza para mostrar a escolhida
+    }
 
     visible: false
     color: "transparent"
@@ -79,7 +85,13 @@ Window {
 
     onActiveChanged: if (!active && visible) hide()
 
-    onClosing: (close) => { close.accepted = false; hide() }
+    // fechar a janela (Alt+F4) só a esconde; ao sair do Searchlight deixa fechar
+    property bool quitting: false
+    onClosing: (close) => {
+        if (quitting) return
+        close.accepted = false
+        hide()
+    }
 
     Backend { id: backend }
 
@@ -99,7 +111,9 @@ Window {
             clipboard.selectAll()
             clipboard.copy()
         }
-        function onQuitRequested() { Qt.quit() }
+        // Qt.exit e não Qt.quit: no Qt 6 o quit pede às janelas que fechem e é cancelado se
+        // alguma recusar (e esta recusa, para só se esconder); o --quit falhava depois de a abrir
+        function onQuitRequested() { win.quitting = true; Qt.exit(0) }
     }
 
     // área de transferência (o QML não tem acesso direto; um TextEdit escondido serve)
@@ -397,6 +411,7 @@ Window {
                 SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
                 SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
                 SlSwitch { label: "Sugerir aplicações novas"; key: "suggest_new_apps" }
+                SlSwitch { label: "Separar os resultados por tipo"; key: "group_results" }
                 SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
                 Text {
                     width: parent.width
@@ -418,81 +433,136 @@ Window {
             // ---- resultados
             ListView {
                 id: list
+                readonly property bool grouped: win.cfg.group_results !== false
+                readonly property bool scrolls: contentHeight > height - topMargin - bottomMargin + 1
                 visible: !win.settingsOpen
                 width: parent.width
-                height: visible && count > 0 ? Math.min(count, win.maxRows) * win.rowHeight + 16 : 0
+                // cresce com os resultados até max_visible_rows linhas; a partir daí desloca-se
+                height: visible && count > 0
+                        ? Math.min(contentHeight + topMargin + bottomMargin, win.maxRows * win.rowHeight + 16)
+                        : 0
                 topMargin: 8
                 bottomMargin: 8
-                interactive: false
                 clip: true
-                model: JSON.parse(backend.results)
+                boundsBehavior: Flickable.StopAtBounds
+                model: win.results
                 currentIndex: 0
-                onModelChanged: Qt.callLater(() => currentIndex = Math.max(0, Math.min(win.chosen, count - 1)))
-                highlightMoveDuration: 80
+                onModelChanged: Qt.callLater(() => {
+                    currentIndex = Math.max(0, Math.min(win.chosen, count - 1))
+                    if (win.chosen === 0) positionViewAtBeginning()
+                    else positionViewAtIndex(currentIndex, ListView.Contain)
+                })
 
-                highlight: Item {
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        radius: 10
-                        color: win.selection
+                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                    id: bar
+                    policy: list.scrolls ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
+                    width: 12
+                    padding: 3
+                    background: Item {}
+                    contentItem: Rectangle {
+                        implicitWidth: 6
+                        radius: 3
+                        color: win.alpha(win.fg, bar.pressed ? 0.55 : bar.hovered ? 0.42 : 0.25)
                     }
                 }
 
                 delegate: Item {
+                    id: row
                     required property var modelData
                     required property int index
-                    width: list.width
-                    height: win.rowHeight
+                    readonly property bool header: list.grouped && modelData.group !== undefined
+                        && (index === 0 || win.results[index - 1].group !== modelData.group)
+                    readonly property bool current: ListView.isCurrentItem
+                    width: list.width - (list.scrolls ? bar.width : 0)
+                    height: win.rowHeight + (header ? (index === 0 ? 26 : 34) : 0)
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        // só segue o rato quando ele se mexe de verdade; se os resultados
-                        // aparecem por baixo do rato parado, fica selecionada a primeira opção
-                        onPositionChanged: (m) => {
-                            const p = mapToItem(null, m.x, m.y)
-                            const last = win.lastMouse
-                            win.lastMouse = Qt.point(p.x, p.y)
-                            if (last !== null && (last.x !== p.x || last.y !== p.y))
-                                win.select(index)
-                        }
-                        onClicked: backend.activate(index)
-                    }
-
-                    Kirigami.Icon {
-                        id: icon
-                        x: 22
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32; height: 32
-                        source: modelData.icon
-                        fallback: modelData.fallback
-                    }
-
-                    Column {
-                        anchors.left: icon.right
-                        anchors.leftMargin: 14
-                        anchors.right: parent.right
-                        anchors.rightMargin: 22
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
-
-                        Text {
-                            width: parent.width
-                            text: modelData.title
-                            color: win.fg
-                            font.pixelSize: modelData.kind === "calc" ? 20 : 15
-                            font.weight: modelData.kind === "calc" ? Font.DemiBold : Font.Normal
-                            elide: Text.ElideRight
+                    // ---- cabeçalho do grupo (como no KRunner)
+                    Item {
+                        visible: row.header
+                        width: parent.width
+                        height: row.header ? row.height - win.rowHeight : 0
+                        Rectangle {
+                            visible: row.index > 0
+                            x: 22; width: parent.width - 44
+                            y: 4; height: 1
+                            color: win.line
                         }
                         Text {
-                            width: parent.width
-                            text: modelData.subtitle
-                            visible: text.length > 0
+                            x: 22
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 4
+                            text: row.modelData.group || ""
                             color: win.fgDim
-                            font.pixelSize: 12
-                            elide: Text.ElideMiddle
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 0.6
+                        }
+                    }
+
+                    // ---- a linha do resultado
+                    Item {
+                        id: line
+                        y: row.height - win.rowHeight
+                        width: parent.width
+                        height: win.rowHeight
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            radius: 10
+                            color: row.current ? win.selection : "transparent"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            // só segue o rato quando ele se mexe de verdade; se os resultados
+                            // mudam ou deslizam por baixo do rato parado, a seleção não muda
+                            onPositionChanged: (m) => {
+                                const p = mapToItem(null, m.x, m.y)
+                                const last = win.lastMouse
+                                win.lastMouse = Qt.point(p.x, p.y)
+                                if (last !== null && (last.x !== p.x || last.y !== p.y))
+                                    win.select(row.index)
+                            }
+                            onClicked: backend.activate(row.index)
+                        }
+
+                        Kirigami.Icon {
+                            id: icon
+                            x: 22
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 32; height: 32
+                            source: row.modelData.icon
+                            fallback: row.modelData.fallback
+                        }
+
+                        Column {
+                            anchors.left: icon.right
+                            anchors.leftMargin: 14
+                            anchors.right: parent.right
+                            anchors.rightMargin: 22
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 1
+
+                            Text {
+                                width: parent.width
+                                text: row.modelData.title
+                                color: win.fg
+                                font.pixelSize: row.modelData.kind === "calc" ? 20 : 15
+                                font.weight: row.modelData.kind === "calc" ? Font.DemiBold : Font.Normal
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                text: row.modelData.subtitle
+                                visible: text.length > 0
+                                color: win.fgDim
+                                font.pixelSize: 12
+                                elide: Text.ElideMiddle
+                            }
                         }
                     }
                 }
