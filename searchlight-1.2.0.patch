@@ -1,0 +1,416 @@
+From 4d387ec8ea97154742950b395aa1372f73ad6f1a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Andr=C3=A9=20Rodrigues?= <andrefgr16@gmail.com>
+Date: Fri, 18 Dec 2026 10:13:39 +0000
+Subject: [PATCH] =?UTF-8?q?Searchlight=201.2.0:=20barra=20de=20desloca?=
+ =?UTF-8?q?=C3=A7=C3=A3o,=20roda=20do=20rato=20e=20resultados=20separados?=
+ =?UTF-8?q?=20por=20tipo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Corrige também o --quit, que era cancelado no Qt 6 depois de a janela ter sido aberta.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md        |  10 +++
+ Cargo.lock          |   2 +-
+ Cargo.toml          |   2 +-
+ README.md           |   4 +
+ VERSION             |   2 +-
+ qml/Searchlight.qml | 190 ++++++++++++++++++++++++++++++--------------
+ src/backend.rs      |  15 +++-
+ src/config.rs       |   1 +
+ 8 files changed, 162 insertions(+), 64 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ff92b77..e866593 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,16 @@ Versões no formato MAJOR.MINOR.PATCH:
+ - **PATCH** sobe com correções;
+ - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
+ 
++## [1.2.0] — 2026-12-18
++### Adicionado
++- Barra de deslocação vertical quando há mais resultados do que cabem na caixa; a lista desloca-se com a
++  roda do rato e acompanha as setas do teclado.
++- Resultados separados por tipo, como no KRunner: cabeçalhos "Aplicações", "Ficheiros", "Calculadora",
++  "Pesquisa na web"… Opção "Separar os resultados por tipo" (`group_results`), ligada por omissão.
++### Corrigido
++- `searchlight --quit` não fechava o Searchlight depois de a janela ter sido aberta (no Qt 6 o pedido de
++  saída era cancelado porque a janela recusa fechar, para se esconder). O `install.sh` disfarçava isto.
++
+ ## [1.1.1] — 2026-12-18
+ ### Corrigido
+ - A seleção saltava para o início e não acompanhava o rato: a vigilância das pastas de aplicações (1.1.0)
+diff --git a/Cargo.lock b/Cargo.lock
+index dfce146..aebdd7e 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -674,7 +674,7 @@ checksum = "d68f2ec51b097e4c1a75b681a8bec621909b5e91f15bb7b840c4f2f7b01148b2"
+ 
+ [[package]]
+ name = "searchlight"
+-version = "1.1.1"
++version = "1.2.0"
+ dependencies = [
+  "cxx",
+  "cxx-qt",
+diff --git a/Cargo.toml b/Cargo.toml
+index b5035fa..b720a9d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "searchlight"
+-version = "1.1.1"
++version = "1.2.0"
+ edition = "2021"
+ description = "Lançador centrado para o KDE Plasma, ao estilo do Search Light"
+ license = "MIT"
+diff --git a/README.md b/README.md
+index 4b1fe62..a5344fa 100644
+--- a/README.md
++++ b/README.md
+@@ -27,6 +27,9 @@ sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
+ - **Comandos** — `>comando` corre-o na shell
+ - **Web** — última linha, abre no navegador
+ 
++Os resultados aparecem separados por tipo (pode desligar-se nas definições). Quando não cabem na caixa,
++aparece uma barra de deslocação e a lista desloca-se com a roda do rato.
++
+ Teclas: ↑/↓ ou Tab para escolher, Enter para abrir, Esc para fechar. Fecha também ao clicar fora da caixa.
+ 
+ ## Escrever no ambiente de trabalho (substituir o KRunner)
+@@ -72,6 +75,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
+ | `max_results` | número máximo de apps |
+ | `file_search` | pesquisar ficheiros no Baloo |
+ | `suggest_new_apps` | sugerir as apps acabadas de instalar ao abrir |
++| `group_results` | separar os resultados por tipo, com cabeçalhos |
+ | `web_search` | URL do motor de pesquisa (`{}` = texto) |
+ | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
+ 
+diff --git a/VERSION b/VERSION
+index 524cb55..26aaba0 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-1.1.1
++1.2.0
+diff --git a/qml/Searchlight.qml b/qml/Searchlight.qml
+index 35294f3..0ad983e 100644
+--- a/qml/Searchlight.qml
++++ b/qml/Searchlight.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import QtQuick.Window
++import QtQuick.Controls.Basic as QQC
+ import org.kde.kirigami as Kirigami
+ import org.searchlight
+ 
+@@ -8,6 +9,7 @@ import org.searchlight
+ Window {
+     id: win
+     readonly property var cfg: JSON.parse(backend.options)
++    readonly property var results: JSON.parse(backend.results)
+ 
+     // ---- cores: por omissão vêm do esquema de cores do Plasma (Kirigami.Theme) e
+     // mudam sozinhas quando se troca de tema; com follow_theme desligado usa-se o modo manual.
+@@ -41,7 +43,11 @@ Window {
+     // linha escolhida (teclas/rato). Quando os resultados mudam sem se escrever nada
+     // (ficheiros do Baloo, apps instaladas), a seleção fica nesta linha em vez de voltar ao topo.
+     property int chosen: 0
+-    function select(i) { chosen = i; list.currentIndex = i }
++    function select(i) {
++        chosen = i
++        list.currentIndex = i
++        list.positionViewAtIndex(i, ListView.Contain) // teclas: a lista desliza para mostrar a escolhida
++    }
+ 
+     visible: false
+     color: "transparent"
+@@ -79,7 +85,13 @@ Window {
+ 
+     onActiveChanged: if (!active && visible) hide()
+ 
+-    onClosing: (close) => { close.accepted = false; hide() }
++    // fechar a janela (Alt+F4) só a esconde; ao sair do Searchlight deixa fechar
++    property bool quitting: false
++    onClosing: (close) => {
++        if (quitting) return
++        close.accepted = false
++        hide()
++    }
+ 
+     Backend { id: backend }
+ 
+@@ -99,7 +111,9 @@ Window {
+             clipboard.selectAll()
+             clipboard.copy()
+         }
+-        function onQuitRequested() { Qt.quit() }
++        // Qt.exit e não Qt.quit: no Qt 6 o quit pede às janelas que fechem e é cancelado se
++        // alguma recusar (e esta recusa, para só se esconder); o --quit falhava depois de a abrir
++        function onQuitRequested() { win.quitting = true; Qt.exit(0) }
+     }
+ 
+     // área de transferência (o QML não tem acesso direto; um TextEdit escondido serve)
+@@ -397,6 +411,7 @@ Window {
+                 SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
+                 SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
+                 SlSwitch { label: "Sugerir aplicações novas"; key: "suggest_new_apps" }
++                SlSwitch { label: "Separar os resultados por tipo"; key: "group_results" }
+                 SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
+                 Text {
+                     width: parent.width
+@@ -418,81 +433,136 @@ Window {
+             // ---- resultados
+             ListView {
+                 id: list
++                readonly property bool grouped: win.cfg.group_results !== false
++                readonly property bool scrolls: contentHeight > height - topMargin - bottomMargin + 1
+                 visible: !win.settingsOpen
+                 width: parent.width
+-                height: visible && count > 0 ? Math.min(count, win.maxRows) * win.rowHeight + 16 : 0
++                // cresce com os resultados até max_visible_rows linhas; a partir daí desloca-se
++                height: visible && count > 0
++                        ? Math.min(contentHeight + topMargin + bottomMargin, win.maxRows * win.rowHeight + 16)
++                        : 0
+                 topMargin: 8
+                 bottomMargin: 8
+-                interactive: false
+                 clip: true
+-                model: JSON.parse(backend.results)
++                boundsBehavior: Flickable.StopAtBounds
++                model: win.results
+                 currentIndex: 0
+-                onModelChanged: Qt.callLater(() => currentIndex = Math.max(0, Math.min(win.chosen, count - 1)))
+-                highlightMoveDuration: 80
+-
+-                highlight: Item {
+-                    Rectangle {
+-                        anchors.fill: parent
+-                        anchors.leftMargin: 8
+-                        anchors.rightMargin: 8
+-                        radius: 10
+-                        color: win.selection
++                onModelChanged: Qt.callLater(() => {
++                    currentIndex = Math.max(0, Math.min(win.chosen, count - 1))
++                    if (win.chosen === 0) positionViewAtBeginning()
++                    else positionViewAtIndex(currentIndex, ListView.Contain)
++                })
++
++                QQC.ScrollBar.vertical: QQC.ScrollBar {
++                    id: bar
++                    policy: list.scrolls ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
++                    width: 12
++                    padding: 3
++                    background: Item {}
++                    contentItem: Rectangle {
++                        implicitWidth: 6
++                        radius: 3
++                        color: win.alpha(win.fg, bar.pressed ? 0.55 : bar.hovered ? 0.42 : 0.25)
+                     }
+                 }
+ 
+                 delegate: Item {
++                    id: row
+                     required property var modelData
+                     required property int index
+-                    width: list.width
+-                    height: win.rowHeight
+-
+-                    MouseArea {
+-                        anchors.fill: parent
+-                        hoverEnabled: true
+-                        // só segue o rato quando ele se mexe de verdade; se os resultados
+-                        // aparecem por baixo do rato parado, fica selecionada a primeira opção
+-                        onPositionChanged: (m) => {
+-                            const p = mapToItem(null, m.x, m.y)
+-                            const last = win.lastMouse
+-                            win.lastMouse = Qt.point(p.x, p.y)
+-                            if (last !== null && (last.x !== p.x || last.y !== p.y))
+-                                win.select(index)
++                    readonly property bool header: list.grouped && modelData.group !== undefined
++                        && (index === 0 || win.results[index - 1].group !== modelData.group)
++                    readonly property bool current: ListView.isCurrentItem
++                    width: list.width - (list.scrolls ? bar.width : 0)
++                    height: win.rowHeight + (header ? (index === 0 ? 26 : 34) : 0)
++
++                    // ---- cabeçalho do grupo (como no KRunner)
++                    Item {
++                        visible: row.header
++                        width: parent.width
++                        height: row.header ? row.height - win.rowHeight : 0
++                        Rectangle {
++                            visible: row.index > 0
++                            x: 22; width: parent.width - 44
++                            y: 4; height: 1
++                            color: win.line
++                        }
++                        Text {
++                            x: 22
++                            anchors.bottom: parent.bottom
++                            anchors.bottomMargin: 4
++                            text: row.modelData.group || ""
++                            color: win.fgDim
++                            font.pixelSize: 11
++                            font.weight: Font.DemiBold
++                            font.capitalization: Font.AllUppercase
++                            font.letterSpacing: 0.6
+                         }
+-                        onClicked: backend.activate(index)
+                     }
+ 
+-                    Kirigami.Icon {
+-                        id: icon
+-                        x: 22
+-                        anchors.verticalCenter: parent.verticalCenter
+-                        width: 32; height: 32
+-                        source: modelData.icon
+-                        fallback: modelData.fallback
+-                    }
++                    // ---- a linha do resultado
++                    Item {
++                        id: line
++                        y: row.height - win.rowHeight
++                        width: parent.width
++                        height: win.rowHeight
++
++                        Rectangle {
++                            anchors.fill: parent
++                            anchors.leftMargin: 8
++                            anchors.rightMargin: 8
++                            radius: 10
++                            color: row.current ? win.selection : "transparent"
++                        }
+ 
+-                    Column {
+-                        anchors.left: icon.right
+-                        anchors.leftMargin: 14
+-                        anchors.right: parent.right
+-                        anchors.rightMargin: 22
+-                        anchors.verticalCenter: parent.verticalCenter
+-                        spacing: 1
++                        MouseArea {
++                            anchors.fill: parent
++                            hoverEnabled: true
++                            // só segue o rato quando ele se mexe de verdade; se os resultados
++                            // mudam ou deslizam por baixo do rato parado, a seleção não muda
++                            onPositionChanged: (m) => {
++                                const p = mapToItem(null, m.x, m.y)
++                                const last = win.lastMouse
++                                win.lastMouse = Qt.point(p.x, p.y)
++                                if (last !== null && (last.x !== p.x || last.y !== p.y))
++                                    win.select(row.index)
++                            }
++                            onClicked: backend.activate(row.index)
++                        }
+ 
+-                        Text {
+-                            width: parent.width
+-                            text: modelData.title
+-                            color: win.fg
+-                            font.pixelSize: modelData.kind === "calc" ? 20 : 15
+-                            font.weight: modelData.kind === "calc" ? Font.DemiBold : Font.Normal
+-                            elide: Text.ElideRight
++                        Kirigami.Icon {
++                            id: icon
++                            x: 22
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: 32; height: 32
++                            source: row.modelData.icon
++                            fallback: row.modelData.fallback
+                         }
+-                        Text {
+-                            width: parent.width
+-                            text: modelData.subtitle
+-                            visible: text.length > 0
+-                            color: win.fgDim
+-                            font.pixelSize: 12
+-                            elide: Text.ElideMiddle
++
++                        Column {
++                            anchors.left: icon.right
++                            anchors.leftMargin: 14
++                            anchors.right: parent.right
++                            anchors.rightMargin: 22
++                            anchors.verticalCenter: parent.verticalCenter
++                            spacing: 1
++
++                            Text {
++                                width: parent.width
++                                text: row.modelData.title
++                                color: win.fg
++                                font.pixelSize: row.modelData.kind === "calc" ? 20 : 15
++                                font.weight: row.modelData.kind === "calc" ? Font.DemiBold : Font.Normal
++                                elide: Text.ElideRight
++                            }
++                            Text {
++                                width: parent.width
++                                text: row.modelData.subtitle
++                                visible: text.length > 0
++                                color: win.fgDim
++                                font.pixelSize: 12
++                                elide: Text.ElideMiddle
++                            }
+                         }
+                     }
+                 }
+diff --git a/src/backend.rs b/src/backend.rs
+index 4947fae..25b657f 100644
+--- a/src/backend.rs
++++ b/src/backend.rs
+@@ -97,6 +97,7 @@ const GEAR_ICON: (&str, &str) = ("configure", "preferences-system");
+ #[derive(Clone, Serialize)]
+ pub struct Item {
+     kind: &'static str,
++    group: &'static str,
+     title: String,
+     subtitle: String,
+     icon: String,
+@@ -119,8 +120,18 @@ fn icon_source(name: &str) -> String {
+ }
+ 
+ fn item(kind: &'static str, title: &str, subtitle: &str, icon: &str, fallback: &str, data: &str) -> Item {
++    let group = match kind {
++        "settings" => "Searchlight",
++        "calc" => "Calculadora",
++        "command" => "Comando",
++        "app" => "Aplicações",
++        "file" => "Ficheiros",
++        "web" => "Pesquisa na web",
++        _ => "",
++    };
+     Item {
+         kind,
++        group,
+         title: title.into(),
+         subtitle: subtitle.into(),
+         icon: icon_source(icon),
+@@ -430,7 +441,9 @@ impl qobject::Backend {
+                         } else {
+                             format!("Nova aplicação · {}", a.subtitle)
+                         };
+-                        res.push(item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id));
++                        let mut it = item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id);
++                        it.group = "Aplicações novas";
++                        res.push(it);
+                     }
+                 }
+                 let shown = !res.is_empty();
+diff --git a/src/config.rs b/src/config.rs
+index 0833802..e9d043f 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -45,6 +45,7 @@ pub fn defaults() -> Config {
+         "blur": true,               // desfoque do KWin por trás da caixa
+         "file_search": true,        // usar o Baloo para ficheiros
+         "suggest_new_apps": true,   // sugerir apps acabadas de instalar ao abrir
++        "group_results": true,      // separar os resultados por tipo, com cabeçalhos
+         "web_search": "https://duckduckgo.com/?q={}",
+         "replace_krunner": false    // responder no lugar do KRunner
+     });
+-- 
+2.56.1
+
