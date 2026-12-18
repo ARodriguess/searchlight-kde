@@ -10,6 +10,8 @@ Por omissão usa as cores e os ícones do tema do Plasma, e muda sozinho quando 
 Se tiveres o efeito [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) ativo,
 a caixa usa o mesmo raio dos cantos das janelas.
 
+A interface existe em português e em inglês e, por omissão, segue o idioma do Plasma.
+
 ## Instalar
 ```
 cd searchlight-kde
@@ -55,7 +57,7 @@ Para voltar ao KRunner: desliga a opção no Searchlight e corre
 `systemctl --user unmask plasma-krunner.service`.
 
 ## Configurar
-Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar a opacidade,
+Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar o idioma, a opacidade,
 o escurecimento do fundo, a largura, a posição, os cantos e o tema (cores do Plasma ou claro/escuro manual). Aplica na hora e fica gravado.
 Esc fecha o painel de definições.
 
@@ -80,6 +82,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `group_results` | separar os resultados por tipo, com cabeçalhos |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
 | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
+| `language` | idioma da interface: `"system"` (o do Plasma), `"pt"` ou `"en"` |
 
 O aspeto está todo em `qml/Searchlight.qml`. Fica embutido no executável, por isso depois de
 mexer é preciso voltar a correr o `install.sh`.
@@ -94,6 +97,7 @@ mexer é preciso voltar a correr o `install.sh`.
 - `src/corners.rs` — raio do efeito Rounded Corners do KWin
 - `src/x11.rs` — desfoque do KWin e janela fora da barra de tarefas/Alt+Tab (XWayland, x11rb)
 - `src/launch.rs` — lançar apps, ficheiros e comandos
+- `src/i18n.rs` — idioma da interface (português/inglês)
 - `qml/Searchlight.qml` — interface
 
 ## Notas

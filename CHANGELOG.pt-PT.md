@@ -7,6 +7,13 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.4.0] — 2026-12-18
+### Adicionado
+- Interface em inglês. Opção nova "Idioma" nas definições: "Sistema" (por omissão) segue o idioma do
+  Plasma, ou escolhe-se Português ou English. Qualquer idioma que não seja o português mostra o inglês.
+  O idioma do Plasma é visto de novo sempre que o Searchlight abre, por isso mudá-lo não obriga a reiniciar.
+- Em inglês, os resultados da calculadora usam ponto decimal (ao escrever continua a aceitar vírgula).
+
 ## [1.3.1] — 2026-12-18
 ### Corrigido
 - O ecrã escurecido não chegava ao topo: o KWin punha a janela abaixo do painel de topo, e a faixa à volta

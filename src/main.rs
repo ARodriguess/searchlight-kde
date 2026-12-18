@@ -11,6 +11,7 @@ mod backend;
 mod calc;
 mod config;
 mod corners;
+mod i18n;
 mod krunner;
 mod launch;
 mod newapps;

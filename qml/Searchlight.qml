@@ -29,6 +29,10 @@ Window {
     readonly property color selection: follow ? alpha(accent, 0.35) : alpha(fg, dark ? 0.10 : 0.07)
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
+    // idioma: o Rust decide (opção "language", por omissão o do Plasma) e o QML escolhe o texto
+    readonly property bool en: backend.lang === "en"
+    function t(pt, en) { return win.en ? en : pt }
+
     // ---- cantos: os do efeito Rounded Corners do KWin, se estiver ativo e a opção ligada
     readonly property bool kwinCorners: backend.kwinRadius >= 0
     readonly property bool followCorners: kwinCorners && cfg.follow_corners !== false
@@ -79,6 +83,7 @@ Window {
             firstFrameFallback.restart()
         }
         backend.refreshCorners()
+        backend.refreshLanguage()
         settingsOpen = false
         input.text = text
         input.cursorPosition = text.length
@@ -248,6 +253,60 @@ Window {
         }
     }
 
+    // escolha entre várias opções (botões lado a lado)
+    component SlChoice: Item {
+        id: ch
+        property string label
+        property string key
+        property var choices: []        // [[valor, texto], …]
+        property string fallback: ""
+        readonly property string value: win.cfg[key] !== undefined ? String(win.cfg[key]) : fallback
+        width: parent.width
+        height: 34
+
+        Text {
+            text: ch.label
+            color: win.fg
+            font.pixelSize: 14
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Rectangle {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: buttons.implicitWidth + 4
+            height: 26
+            radius: 13
+            color: win.alpha(win.fg, win.dark ? 0.12 : 0.10)
+            Row {
+                id: buttons
+                x: 2; y: 2
+                Repeater {
+                    model: ch.choices
+                    Rectangle {
+                        required property var modelData
+                        readonly property bool on: ch.value === modelData[0]
+                        width: choiceText.implicitWidth + 20
+                        height: 22
+                        radius: 11
+                        color: on ? win.accent : "transparent"
+                        Text {
+                            id: choiceText
+                            anchors.centerIn: parent
+                            text: parent.modelData[1]
+                            color: parent.on ? "white" : win.fg
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: backend.setConfig(ch.key, JSON.stringify(parent.modelData[0]))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     component SlSwitch: Item {
         id: sw
         property string label
@@ -341,7 +400,7 @@ Window {
                     Text {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
-                        text: "Escreve para pesquisar…"
+                        text: win.t("Escreve para pesquisar…", "Type to search…")
                         font: input.font
                         color: win.fgDim
                         visible: input.text.length === 0
@@ -415,29 +474,33 @@ Window {
                 bottomPadding: 16
                 spacing: 10
 
-                SlSlider { label: "Opacidade da caixa"; key: "opacity"; from: 0.2; to: 1 }
-                SlSlider { label: "Escurecer o fundo"; key: "dim"; from: 0; to: 0.8 }
+                SlChoice {
+                    label: win.t("Idioma", "Language"); key: "language"; fallback: "system"
+                    choices: [["system", win.t("Sistema", "System")], ["pt", "Português"], ["en", "English"]]
+                }
+                SlSlider { label: win.t("Opacidade da caixa", "Box opacity"); key: "opacity"; from: 0.2; to: 1 }
+                SlSlider { label: win.t("Escurecer o fundo", "Dim the background"); key: "dim"; from: 0; to: 0.8 }
                 SlSlider {
-                    label: "Largura"; key: "width"; from: 480; to: 1100; step: 10
+                    label: win.t("Largura", "Width"); key: "width"; from: 480; to: 1100; step: 10
                     format: (v) => Math.round(v) + " px"
                 }
-                SlSlider { label: "Distância ao topo"; key: "top"; from: 0.05; to: 0.5 }
+                SlSlider { label: win.t("Distância ao topo", "Distance from the top"); key: "top"; from: 0.05; to: 0.5 }
                 SlSwitch {
-                    label: "Usar os cantos do KWin (" + backend.kwinRadius + " px)"; key: "follow_corners"
+                    label: win.t("Usar os cantos do KWin", "Use the KWin corners") + " (" + backend.kwinRadius + " px)"; key: "follow_corners"
                     visible: win.kwinCorners
                 }
                 SlSlider {
-                    label: "Cantos arredondados"; key: "radius"; from: 0; to: 32; step: 1
+                    label: win.t("Cantos arredondados", "Rounded corners"); key: "radius"; from: 0; to: 32; step: 1
                     visible: !win.followCorners
                     format: (v) => Math.round(v) + " px"
                 }
-                SlSwitch { label: "Usar as cores do tema do Plasma"; key: "follow_theme" }
-                SlSwitch { label: "Tema escuro"; key: "dark"; visible: !win.follow }
-                SlSwitch { label: "Desfoque por trás da caixa"; key: "blur" }
-                SlSwitch { label: "Pesquisar ficheiros"; key: "file_search" }
-                SlSwitch { label: "Sugerir aplicações novas"; key: "suggest_new_apps" }
-                SlSwitch { label: "Separar os resultados por tipo"; key: "group_results" }
-                SlSwitch { label: "Substituir o KRunner"; key: "replace_krunner" }
+                SlSwitch { label: win.t("Usar as cores do tema do Plasma", "Use the Plasma theme colours"); key: "follow_theme" }
+                SlSwitch { label: win.t("Tema escuro", "Dark theme"); key: "dark"; visible: !win.follow }
+                SlSwitch { label: win.t("Desfoque por trás da caixa", "Blur behind the box"); key: "blur" }
+                SlSwitch { label: win.t("Pesquisar ficheiros", "Search files"); key: "file_search" }
+                SlSwitch { label: win.t("Sugerir aplicações novas", "Suggest new applications"); key: "suggest_new_apps" }
+                SlSwitch { label: win.t("Separar os resultados por tipo", "Group results by type"); key: "group_results" }
+                SlSwitch { label: win.t("Substituir o KRunner", "Replace KRunner"); key: "replace_krunner" }
                 Text {
                     width: parent.width
                     visible: !!win.cfg.replace_krunner

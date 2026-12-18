@@ -47,7 +47,8 @@ pub fn defaults() -> Config {
         "suggest_new_apps": true,   // sugerir apps acabadas de instalar ao abrir
         "group_results": true,      // separar os resultados por tipo, com cabeçalhos
         "web_search": "https://duckduckgo.com/?q={}",
-        "replace_krunner": false    // responder no lugar do KRunner
+        "replace_krunner": false,   // responder no lugar do KRunner
+        "language": "system"        // idioma da interface: "system" (o do Plasma), "pt" ou "en"
     });
     match v {
         Value::Object(m) => m,

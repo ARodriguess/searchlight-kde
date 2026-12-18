@@ -10,7 +10,7 @@ By default it uses the colours and icons of your Plasma theme, and updates by it
 If the [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) effect is active,
 the search box uses the same corner radius as your windows.
 
-> The interface is currently in Portuguese only.
+The interface is available in English and Portuguese, and by default follows the Plasma language.
 
 ## Install
 ```
@@ -50,14 +50,14 @@ With this option, Searchlight answers instead.
    ```
    kwriteconfig6 --file krunnerrc --group General --key ActivateWhenTypingOnDesktop true
    ```
-3. In Searchlight: gear → **Substituir o KRunner** (Replace KRunner). The status shows below the switch.
+3. In Searchlight: gear → **Replace KRunner**. The status shows below the switch.
 4. In System Settings → Shortcuts → KRunner, remove the Alt+Space / Alt+F2 shortcuts (or give them to Searchlight).
 
 To go back to KRunner: turn the option off in Searchlight and run
 `systemctl --user unmask plasma-krunner.service`.
 
 ## Settings
-Click the **gear** on the right of the box (or type "definições") to change the opacity,
+Click the **gear** on the right of the box (or type "settings") to change the language, the opacity,
 the background dimming, the width, the position, the corners and the theme (Plasma colours or manual light/dark).
 Changes apply immediately and are saved. Esc closes the settings panel.
 
@@ -82,6 +82,7 @@ Everything is stored in `~/.config/searchlight.json`; you can also edit it by ha
 | `group_results` | group results by type, with headers |
 | `web_search` | search engine URL (`{}` = the text) |
 | `replace_krunner` | answer in place of KRunner (typing on the desktop) |
+| `language` | interface language: `"system"` (the Plasma one), `"pt"` or `"en"` |
 
 The look lives entirely in `qml/Searchlight.qml`. It is embedded in the executable, so after
 changing it you need to run `install.sh` again.
@@ -96,6 +97,7 @@ changing it you need to run `install.sh` again.
 - `src/corners.rs`: radius of KWin's Rounded Corners effect
 - `src/x11.rs`: KWin blur, and keeping the window out of the taskbar/Alt+Tab (XWayland, x11rb)
 - `src/launch.rs`: launching apps, files and commands
+- `src/i18n.rs`: interface language (Portuguese/English)
 - `qml/Searchlight.qml`: interface
 
 ## Notes

@@ -16,6 +16,7 @@ pub mod qobject {
         #[qproperty(QString, status)]
         #[qproperty(QString, version)]
         #[qproperty(i32, kwin_radius, cxx_name = "kwinRadius")]
+        #[qproperty(QString, lang)]
         type Backend = super::BackendRust;
 
         #[qinvokable]
@@ -37,6 +38,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "refreshCorners"]
         fn refresh_corners(self: Pin<&mut Backend>);
+
+        #[qinvokable]
+        #[cxx_name = "refreshLanguage"]
+        fn refresh_language(self: Pin<&mut Backend>);
 
         #[qinvokable]
         #[cxx_name = "prepareWindow"]
@@ -86,6 +91,7 @@ use crate::apps::{self, App};
 use crate::x11::X11;
 use crate::config::{self, Config};
 use crate::newapps::NewApps;
+use crate::i18n::{self, tr};
 use crate::{calc, corners, krunner, launch};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -130,11 +136,11 @@ fn icon_source(name: &str) -> String {
 fn item(kind: &'static str, title: &str, subtitle: &str, icon: &str, fallback: &str, data: &str) -> Item {
     let group = match kind {
         "settings" => "Searchlight",
-        "calc" => "Calculadora",
-        "command" => "Comando",
-        "app" => "Aplicações",
-        "file" => "Ficheiros",
-        "web" => "Pesquisa na web",
+        "calc" => tr("Calculadora", "Calculator"),
+        "command" => tr("Comando", "Command"),
+        "app" => tr("Aplicações", "Applications"),
+        "file" => tr("Ficheiros", "Files"),
+        "web" => tr("Pesquisa na web", "Web search"),
         _ => "",
     };
     Item {
@@ -163,6 +169,7 @@ pub struct BackendRust {
     status: QString,
     version: QString,
     kwin_radius: i32,
+    lang: QString,
     cfg: Config,
     items: Vec<Item>,
     apps: Arc<Vec<App>>,
@@ -182,6 +189,7 @@ pub struct BackendRust {
 impl Default for BackendRust {
     fn default() -> Self {
         let cfg = config::load();
+        i18n::apply(&config::get_str(&cfg, "language"));
         let usage = std::fs::read_to_string(config::usage_file())
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
@@ -191,9 +199,10 @@ impl Default for BackendRust {
         Self {
             results: QString::from("[]"),
             options: QString::from(&serde_json::to_string(&cfg).unwrap_or_default()),
-            status: QString::from(krunner::OFF),
+            status: QString::from(krunner::off()),
             version: QString::from(crate::VERSION),
             kwin_radius: -1,
+            lang: QString::from(i18n::code()),
             cfg,
             items: Vec::new(),
             apps: Arc::new(apps),
@@ -417,15 +426,15 @@ impl qobject::Backend {
             match krunner::enable(self.qt_thread()) {
                 Ok(conn) => {
                     self.as_mut().rust_mut().krunner = Some(conn);
-                    krunner::ACTIVE.to_string()
+                    krunner::active().to_string()
                 }
                 Err(msg) => msg,
             }
         } else if !want {
             self.as_mut().rust_mut().krunner = None; // larga o nome org.kde.krunner
-            krunner::OFF.to_string()
+            krunner::off().to_string()
         } else {
-            krunner::ACTIVE.to_string()
+            krunner::active().to_string()
         };
         self.set_status(QString::from(&status));
     }
@@ -445,12 +454,12 @@ impl qobject::Backend {
                 for id in me.new_apps.pending().iter().take(max) {
                     if let Some(a) = me.apps.iter().find(|a| &a.id == id) {
                         let sub = if a.subtitle.is_empty() {
-                            "Nova aplicação".to_string()
+                            tr("Nova aplicação", "New application").to_string()
                         } else {
-                            format!("Nova aplicação · {}", a.subtitle)
+                            format!("{} · {}", tr("Nova aplicação", "New application"), a.subtitle)
                         };
                         let mut it = item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id);
-                        it.group = "Aplicações novas";
+                        it.group = tr("Aplicações novas", "New applications");
                         res.push(it);
                     }
                 }
@@ -463,27 +472,29 @@ impl qobject::Backend {
         if let Some(cmd) = text.trim_start().strip_prefix('>') {
             let cmd = cmd.trim();
             if !cmd.is_empty() {
-                res.push(item("command", cmd, "Correr comando", "utilities-terminal", "system-run", cmd));
+                res.push(item("command", cmd, tr("Correr comando", "Run command"), "utilities-terminal", "system-run", cmd));
             }
             self.set_items(res);
             return;
         }
         if q.chars().count() >= 3
-            && ["searchlight", "definições", "definicoes", "configurar", "settings"]
+            && ["searchlight", "definições", "definicoes", "configurar", "settings", "preferences", "configure"]
                 .iter()
                 .any(|w| w.starts_with(&q))
         {
             res.push(item(
                 "settings",
-                "Definições do Searchlight",
-                "Opacidade, escurecer o fundo, tamanho…",
+                tr("Definições do Searchlight", "Searchlight settings"),
+                tr("Opacidade, escurecer o fundo, tamanho…", "Opacity, background dimming, size…"),
                 GEAR_ICON.0,
                 GEAR_ICON.1,
                 "",
             ));
         }
         if let Some(v) = calc::calculate(&q) {
-            let sub = format!("{trimmed} =  · Enter para copiar");
+            // a calculadora escreve com vírgula decimal; em inglês usa-se o ponto
+            let v = if i18n::en() { v.replace(',', ".") } else { v };
+            let sub = format!("{trimmed} =  · {}", tr("Enter para copiar", "Enter to copy"));
             res.push(item("calc", &v, &sub, "accessories-calculator", "applications-education-mathematics", &v));
         }
 
@@ -506,8 +517,12 @@ impl qobject::Backend {
         if !config::get_str(&self.rust().cfg, "web_search").is_empty() {
             res.push(item(
                 "web",
-                &format!("Pesquisar «{trimmed}» na web"),
-                "Navegador",
+                &if i18n::en() {
+                    format!("Search the web for “{trimmed}”")
+                } else {
+                    format!("Pesquisar «{trimmed}» na web")
+                },
+                tr("Navegador", "Browser"),
                 "internet-web-browser",
                 "applications-internet",
                 &trimmed,
@@ -597,7 +612,42 @@ impl qobject::Backend {
 
         if key == "replace_krunner" {
             self.sync_krunner();
+        } else if key == "language" {
+            self.update_language();
         }
+    }
+
+    /// Com a opção "system", volta a ver o idioma do Plasma (chamado sempre que o Searchlight abre).
+    pub fn refresh_language(self: Pin<&mut Self>) {
+        let setting = config::get_str(&self.rust().cfg, "language");
+        if setting != "pt" && setting != "en" {
+            self.update_language();
+        }
+    }
+
+    /// Aplica a opção `language` e, se o idioma mudou, refaz os textos que vêm do Rust.
+    fn update_language(mut self: Pin<&mut Self>) {
+        if !i18n::apply(&config::get_str(&self.rust().cfg, "language")) {
+            return;
+        }
+        self.as_mut().set_lang(QString::from(i18n::code()));
+        let status = if self.rust().krunner.is_some() {
+            krunner::active()
+        } else if config::get_bool(&self.rust().cfg, "replace_krunner") {
+            // falhou ao ligar: tentar outra vez dá a mensagem já no idioma novo
+            return self.sync_krunner_then_search();
+        } else {
+            krunner::off()
+        };
+        self.as_mut().set_status(QString::from(status));
+        let query = QString::from(&self.rust().query);
+        self.search(&query);
+    }
+
+    fn sync_krunner_then_search(mut self: Pin<&mut Self>) {
+        self.as_mut().sync_krunner();
+        let query = QString::from(&self.rust().query);
+        self.search(&query);
     }
 
     /// Volta a ler o raio do efeito do KWin (numa thread: fala com o KWin por D-Bus).

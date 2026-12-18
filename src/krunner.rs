@@ -10,9 +10,22 @@ use std::collections::HashMap;
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::{OwnedVariant as OwnedValue, Variant as Value};
 
-pub const ACTIVE: &str = "Ativo: escrever no ambiente de trabalho abre o Searchlight";
-pub const OFF: &str = "Desligado";
-const TAKEN: &str = "O KRunner está a correr: desativa-o (ver README) e volta a ligar";
+use crate::i18n::tr;
+
+pub fn active() -> &'static str {
+    tr("Ativo: escrever no ambiente de trabalho abre o Searchlight", "On: typing on the desktop opens Searchlight")
+}
+
+pub fn off() -> &'static str {
+    tr("Desligado", "Off")
+}
+
+fn taken() -> &'static str {
+    tr(
+        "O KRunner está a correr: desativa-o (ver README) e volta a ligar",
+        "KRunner is running: disable it (see the README) and turn this on again",
+    )
+}
 
 fn open(t: &CxxQtThread<Backend>, term: String) {
     let _ = t.queue(move |b| b.open_requested(QString::from(&term)));
@@ -98,12 +111,12 @@ pub fn enable(t: CxxQtThread<Backend>) -> Result<zbus::Connection, String> {
             .serve_at("/org/kde/krunner", FdoApp { t })
             .build()
             .await
-            .map_err(|e| format!("Sem ligação ao D-Bus: {e}"))?;
+            .map_err(|e| format!("{}: {e}", tr("Sem ligação ao D-Bus", "No D-Bus connection")))?;
         match conn.request_name_with_flags("org.kde.krunner", RequestNameFlags::DO_NOT_QUEUE).await {
             Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => Ok(conn),
             _ => {
                 eprintln!("searchlight: não foi possível ficar com org.kde.krunner (o KRunner está a correr?)");
-                Err(TAKEN.to_string())
+                Err(taken().to_string())
             }
         }
     })

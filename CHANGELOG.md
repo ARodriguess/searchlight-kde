@@ -7,6 +7,13 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.4.0] — 2026-12-18
+### Added
+- English interface. New "Language" option in the settings: "System" (default) follows the Plasma
+  language, or choose Português or English. Any language other than Portuguese shows English. The
+  Plasma language is checked again every time Searchlight opens, so changing it doesn't need a restart.
+- In English, calculator results use a decimal point (a decimal comma is still accepted when typing).
+
 ## [1.3.1] — 2026-12-18
 ### Fixed
 - The dimmed screen didn't reach the top: KWin placed the window below the top panel, so the strip around
