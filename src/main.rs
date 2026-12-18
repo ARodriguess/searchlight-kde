@@ -8,13 +8,13 @@
 
 mod apps;
 mod backend;
-mod blur;
 mod calc;
 mod config;
 mod corners;
 mod krunner;
 mod launch;
 mod newapps;
+mod x11;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};
 use std::io::Write;

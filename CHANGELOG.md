@@ -5,6 +5,19 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.3.0] — 2026-12-18
+### Alterado
+- A janela passa a ser do tipo "diálogo": os efeitos de abrir e fechar janelas do KWin (Desvanecer, Escala,
+  Deslizar…) passam a atuar no Searchlight. Escolhe-se o efeito em Definições do sistema → Gestão de
+  janelas → Efeitos.
+### Corrigido
+- Um painel flutuante deixava de flutuar ao abrir o Searchlight (como com uma janela maximizada): a janela
+  não estava marcada para ficar fora da barra de tarefas, e o painel contava-a como uma janela que lhe toca.
+  Agora fica fora da barra de tarefas, do paginador e do Alt+Tab.
+### Limitação conhecida
+- O menu global (por exemplo, o do Dolphin na barra de topo) desaparece enquanto o Searchlight está aberto:
+  o Plasma mostra o menu da janela ativa, e o Searchlight tem de estar ativo para receber o teclado.
+
 ## [1.2.2] — 2026-12-18
 ### Corrigido
 - Ao abrir, o desfoque aparecia antes da caixa e do fundo escurecido: o desfoque é desenhado pelo KWin e não

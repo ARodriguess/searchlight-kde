@@ -39,6 +39,10 @@ pub mod qobject {
         fn refresh_corners(self: Pin<&mut Backend>);
 
         #[qinvokable]
+        #[cxx_name = "prepareWindow"]
+        fn prepare_window(self: Pin<&mut Backend>);
+
+        #[qinvokable]
         #[cxx_name = "updateBlur"]
         fn update_blur(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool);
 
@@ -75,7 +79,7 @@ pub mod qobject {
 }
 
 use crate::apps::{self, App};
-use crate::blur::Blur;
+use crate::x11::X11;
 use crate::config::{self, Config};
 use crate::newapps::NewApps;
 use crate::{calc, corners, krunner, launch};
@@ -167,7 +171,7 @@ pub struct BackendRust {
     search_gen: Arc<AtomicU64>,
     save_gen: Arc<AtomicU64>,
     krunner: Option<zbus::Connection>,
-    blur: Option<Blur>,
+    x11: Option<X11>,
     started: bool,
 }
 
@@ -198,7 +202,7 @@ impl Default for BackendRust {
             search_gen: Arc::new(AtomicU64::new(0)),
             save_gen: Arc::new(AtomicU64::new(0)),
             krunner: None,
-            blur: None,
+            x11: None,
             started: false,
         }
     }
@@ -318,7 +322,7 @@ impl qobject::Backend {
         });
 
         if std::env::var("QT_QPA_PLATFORM").as_deref() == Ok("xcb") {
-            self.as_mut().rust_mut().blur = Blur::new();
+            self.as_mut().rust_mut().x11 = X11::new();
         }
         self.sync_krunner();
     }
@@ -605,12 +609,20 @@ impl qobject::Backend {
         });
     }
 
+    /// Fora da barra de tarefas, do paginador e do Alt+Tab (chamado antes de mostrar e no
+    /// primeiro fotograma, porque na primeira abertura a janela X ainda não existe antes).
+    pub fn prepare_window(mut self: Pin<&mut Self>) {
+        if let Some(x) = self.as_mut().rust_mut().x11.as_mut() {
+            x.skip_taskbar();
+        }
+    }
+
     pub fn update_blur(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool) {
-        if let Some(blur) = self.as_mut().rust_mut().blur.as_mut() {
+        if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
             if on {
-                blur.apply(x, y, w, h, r);
+                x11.apply(x, y, w, h, r);
             } else {
-                blur.clear();
+                x11.clear();
             }
         }
     }

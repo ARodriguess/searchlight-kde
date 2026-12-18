@@ -52,7 +52,9 @@ Window {
     visible: false
     color: "transparent"
     title: "Searchlight"
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+    // diálogo (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
+    // atuarem; o backend tira-a da barra de tarefas, do paginador e do Alt+Tab
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog
 
     function toggle() {
         if (visible) { hide(); return }
@@ -70,6 +72,7 @@ Window {
             // sem animação no QML: o desfoque é desenhado pelo KWin e não a acompanharia
             // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
             waitingFrame = true
+            backend.prepareWindow()
             show()
             firstFrameFallback.restart()
         }
@@ -96,6 +99,7 @@ Window {
         if (!waitingFrame) return
         waitingFrame = false
         firstFrameFallback.stop()
+        backend.prepareWindow()
         updateBlur()
     }
     onFrameSwapped: firstFrame()

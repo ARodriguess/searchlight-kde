@@ -90,7 +90,7 @@ mexer é preciso voltar a correr o `install.sh`.
 - `src/calc.rs` — calculadora (com testes: `cargo test`)
 - `src/krunner.rs` — substituição do KRunner por D-Bus (zbus)
 - `src/corners.rs` — raio do efeito Rounded Corners do KWin
-- `src/blur.rs` — desfoque do KWin (X11/XWayland, x11rb)
+- `src/x11.rs` — desfoque do KWin e janela fora da barra de tarefas/Alt+Tab (XWayland, x11rb)
 - `src/launch.rs` — lançar apps, ficheiros e comandos
 - `qml/Searchlight.qml` — interface
 
@@ -98,6 +98,10 @@ mexer é preciso voltar a correr o `install.sh`.
 - Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
   sem bibliotecas extra. As apps que lança voltam a usar Wayland normalmente.
 - O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
+- Os efeitos de abrir/fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. Como a janela
+  ocupa o ecrã, o efeito anima o fundo escurecido e a caixa juntos; o Desvanecer é o que fica mais natural.
+- Enquanto o Searchlight está aberto, o menu global da janela anterior desaparece da barra de topo
+  (o Plasma mostra o menu da janela ativa); volta ao fechar.
 - Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em
   Definições → Gestão de janelas → Comportamento das janelas.
 - Desinstalar: `rm -r ~/.local/share/searchlight ~/.cache/searchlight-build ~/.local/bin/searchlight ~/.config/searchlight.json

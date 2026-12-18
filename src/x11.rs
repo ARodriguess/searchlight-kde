@@ -1,20 +1,27 @@
-//! Pede ao KWin desfoque por trás da caixa (_KDE_NET_WM_BLUR_BEHIND_REGION, X11/XWayland).
+//! Propriedades X11 da janela do Searchlight (via XWayland):
+//! - desfoque do KWin por trás da caixa (_KDE_NET_WM_BLUR_BEHIND_REGION);
+//! - ficar fora da barra de tarefas, do paginador e do Alt+Tab (_NET_WM_STATE), para os painéis
+//!   do Plasma não a contarem como uma janela que lhes toca (o painel flutuante "colava").
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, PropMode, Window};
+use x11rb::protocol::xproto::{
+    AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, MapState, PropMode, Window,
+};
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-pub struct Blur {
+pub struct X11 {
     conn: RustConnection,
     root: Window,
     blur_atom: u32,
     pid_atom: u32,
     name_atom: u32,
+    state_atom: u32,
+    skip_atoms: [u32; 3],
     window: Option<Window>,
 }
 
-impl Blur {
+impl X11 {
     pub fn new() -> Option<Self> {
         let (conn, screen) = x11rb::connect(None).ok()?;
         let root = conn.setup().roots.get(screen)?.root;
@@ -22,7 +29,13 @@ impl Blur {
         let blur_atom = atom(b"_KDE_NET_WM_BLUR_BEHIND_REGION")?;
         let pid_atom = atom(b"_NET_WM_PID")?;
         let name_atom = atom(b"_NET_WM_NAME")?;
-        Some(Self { conn, root, blur_atom, pid_atom, name_atom, window: None })
+        let state_atom = atom(b"_NET_WM_STATE")?;
+        let skip_atoms = [
+            atom(b"_NET_WM_STATE_SKIP_TASKBAR")?,
+            atom(b"_NET_WM_STATE_SKIP_PAGER")?,
+            atom(b"_KDE_NET_WM_STATE_SKIP_SWITCHER")?,
+        ];
+        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, skip_atoms, window: None })
     }
 
     /// Procura a janela do Searchlight: deste processo e com o título "Searchlight".
@@ -62,6 +75,52 @@ impl Blur {
             self.window = self.find_window();
         }
         self.window
+    }
+
+    /// Marca a janela para ficar fora da barra de tarefas, do paginador e do Alt+Tab.
+    /// Com a janela escondida escreve a propriedade (o KWin lê-a quando a janela volta a
+    /// aparecer, e o Qt mantém-na); com a janela visível pede-o ao KWin por mensagem.
+    pub fn skip_taskbar(&mut self) {
+        let Some(win) = self.window() else { return };
+        let current: Vec<u32> = self
+            .conn
+            .get_property(false, win, self.state_atom, AtomEnum::ATOM, 0, 64)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(|v| v.collect()))
+            .unwrap_or_default();
+        let missing: Vec<u32> = self.skip_atoms.iter().copied().filter(|a| !current.contains(a)).collect();
+        if missing.is_empty() {
+            return;
+        }
+        let mapped = self
+            .conn
+            .get_window_attributes(win)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .is_some_and(|a| a.map_state != MapState::UNMAPPED);
+        if mapped {
+            // _NET_WM_STATE: ação 1 = acrescentar; até duas propriedades por mensagem
+            for pair in missing.chunks(2) {
+                let ev = ClientMessageEvent::new(
+                    32,
+                    win,
+                    self.state_atom,
+                    [1, pair[0], pair.get(1).copied().unwrap_or(0), 1, 0],
+                );
+                let _ = self.conn.send_event(
+                    false,
+                    self.root,
+                    EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                    ev,
+                );
+            }
+        } else {
+            let mut all = current;
+            all.extend(missing);
+            let _ = self.conn.change_property32(PropMode::REPLACE, win, self.state_atom, AtomEnum::ATOM, &all);
+        }
+        let _ = self.conn.flush();
     }
 
     pub fn clear(&mut self) {
