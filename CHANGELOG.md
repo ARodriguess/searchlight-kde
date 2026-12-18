@@ -1,130 +1,131 @@
 # Changelog
 
-Versões no formato MAJOR.MINOR.PATCH:
-- **MINOR** sobe quando há funcionalidades novas;
-- **PATCH** sobe com correções;
-- **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
+**English** | [Português](CHANGELOG.pt-PT.md)
+
+Versions follow MAJOR.MINOR.PATCH:
+- **MINOR** goes up with new features;
+- **PATCH** goes up with fixes;
+- **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
 ## [1.3.1] — 2026-12-18
-### Corrigido
-- O ecrã escurecido não chegava ao topo: o KWin punha a janela abaixo do painel de topo, e a faixa à volta
-  de um painel flutuante ficava por escurecer. Agora a janela volta a ocupar o ecrã inteiro depois de aparecer.
-- Os painéis do Plasma ficam por cima do escurecimento, tal como estavam antes de abrir o Searchlight
-  (a janela deixou de pedir "manter por cima de todas").
+### Fixed
+- The dimmed screen didn't reach the top: KWin placed the window below the top panel, so the strip around
+  a floating panel stayed undimmed. The window now covers the whole screen again once it appears.
+- Plasma panels stay above the dimming, just as they were before opening Searchlight
+  (the window no longer asks to be kept above all others).
 
 ## [1.3.0] — 2026-12-18
-### Alterado
-- A janela passa a ser do tipo "diálogo": os efeitos de abrir e fechar janelas do KWin (Desvanecer, Escala,
-  Deslizar…) passam a atuar no Searchlight. Escolhe-se o efeito em Definições do sistema → Gestão de
-  janelas → Efeitos.
-### Corrigido
-- Um painel flutuante deixava de flutuar ao abrir o Searchlight (como com uma janela maximizada): a janela
-  não estava marcada para ficar fora da barra de tarefas, e o painel contava-a como uma janela que lhe toca.
-  Agora fica fora da barra de tarefas, do paginador e do Alt+Tab.
-### Limitação conhecida
-- O menu global (por exemplo, o do Dolphin na barra de topo) desaparece enquanto o Searchlight está aberto:
-  o Plasma mostra o menu da janela ativa, e o Searchlight tem de estar ativo para receber o teclado.
+### Changed
+- The window is now a "dialog", so KWin's window open/close effects (Fade, Scale, Glide…) apply to
+  Searchlight. Choose the effect in System Settings → Window Management → Desktop Effects.
+### Fixed
+- A floating panel stopped floating when Searchlight opened (as with a maximised window): the window
+  wasn't marked to stay out of the taskbar, so the panel counted it as a window touching it.
+  It now stays out of the taskbar, the pager and Alt+Tab.
+### Known limitation
+- The global menu (for example Dolphin's, in the top panel) disappears while Searchlight is open:
+  Plasma shows the menu of the active window, and Searchlight has to be active to receive keyboard input.
 
 ## [1.2.2] — 2026-12-18
-### Corrigido
-- Ao abrir, o desfoque aparecia antes da caixa e do fundo escurecido: o desfoque é desenhado pelo KWin e não
-  acompanha animações do QML. A animação de entrada saiu; fundo, caixa e desfoque aparecem no mesmo fotograma
-  (com o efeito "Desvanecer" do KWin ligado, é ele que faz a transição da janela inteira).
+### Fixed
+- On opening, the blur appeared before the box and the dimmed background: the blur is drawn by KWin and
+  doesn't follow QML animations. The opening animation was removed; background, box and blur appear in the
+  same frame (with KWin's "Fade" effect on, it animates the whole window).
 
 ## [1.2.1] — 2026-12-18
-### Corrigido
-- Ao abrir, o fundo escurecido às vezes aparecia depois da caixa: só o fundo tinha animação, e ela começava
-  antes de a janela estar no ecrã. Agora o fundo e a caixa aparecem juntos (120 ms), a partir do primeiro
-  fotograma desenhado, e o desfoque é pedido no mesmo instante.
+### Fixed
+- On opening, the dimmed background sometimes appeared after the box: only the background was animated,
+  and the animation started before the window was on screen. The background and the box now appear
+  together (120 ms), from the first drawn frame, and the blur is requested at the same moment.
 
 ## [1.2.0] — 2026-12-18
-### Adicionado
-- Barra de deslocação vertical quando há mais resultados do que cabem na caixa; a lista desloca-se com a
-  roda do rato e acompanha as setas do teclado.
-- Resultados separados por tipo, como no KRunner: cabeçalhos "Aplicações", "Ficheiros", "Calculadora",
-  "Pesquisa na web"… Opção "Separar os resultados por tipo" (`group_results`), ligada por omissão.
-### Corrigido
-- `searchlight --quit` não fechava o Searchlight depois de a janela ter sido aberta (no Qt 6 o pedido de
-  saída era cancelado porque a janela recusa fechar, para se esconder). O `install.sh` disfarçava isto.
+### Added
+- Vertical scroll bar when there are more results than fit in the box; the list scrolls with the mouse
+  wheel and follows the arrow keys.
+- Results grouped by type, as in KRunner: "Applications", "Files", "Calculator", "Web search"… headers.
+  Option "Separar os resultados por tipo" (`group_results`), on by default.
+### Fixed
+- `searchlight --quit` didn't close Searchlight once the window had been opened (in Qt 6 the quit request
+  was cancelled because the window refuses to close, so it can hide instead). `install.sh` was hiding this.
 
 ## [1.1.1] — 2026-12-18
-### Corrigido
-- A seleção saltava para o início e não acompanhava o rato: a vigilância das pastas de aplicações (1.1.0)
-  reagia também às leituras dos `.desktop`, e cada releitura da lista gerava novas leituras. A lista de
-  resultados estava sempre a ser refeita (a última linha alternava entre um ficheiro e a pesquisa na web)
-  e o Searchlight gastava CPU sem parar. Agora só contam ficheiros `.desktop` criados, apagados,
-  renomeados ou escritos, e os resultados só são refeitos se a lista de apps mudou mesmo.
-- Quando os resultados mudam sem se escrever nada (ficheiros do Baloo a chegar, apps instaladas), a
-  seleção fica na linha onde estava em vez de voltar ao topo.
+### Fixed
+- The selection jumped back to the top and didn't follow the mouse: watching the application folders (1.1.0)
+  also reacted to the `.desktop` files being read, and every reload of the list caused new reads. The result
+  list was constantly being rebuilt (the last row switched between a file and the web search) and Searchlight
+  kept using CPU. Now only `.desktop` files that are created, deleted, renamed or written count, and results
+  are only rebuilt if the app list really changed.
+- When results change without typing (Baloo files arriving, apps being installed), the selection stays on
+  the row it was on instead of going back to the top.
 
 ## [1.1.0] — 2026-12-18
-### Adicionado
-- As apps aparecem no Searchlight logo depois de instaladas (e desaparecem logo depois de removidas):
-  as pastas de aplicações são vigiadas e a lista é relida assim que a instalação termina, em vez de
-  esperar até 5 minutos.
-- Sugestão de apps novas: ao abrir o Searchlight pela primeira vez depois de instalar uma app, ela aparece
-  como sugestão ("Nova aplicação") com a caixa vazia. Funciona também com apps instaladas com o
-  Searchlight desligado. Opção "Sugerir aplicações novas" (`suggest_new_apps`), ligada por omissão.
+### Added
+- Apps show up in Searchlight right after being installed (and disappear right after being removed):
+  the application folders are watched and the list is reloaded as soon as the installation finishes,
+  instead of waiting up to 5 minutes.
+- New app suggestions: the first time you open Searchlight after installing an app, it is suggested
+  ("Nova aplicação") with the search box empty. Also works with apps installed while Searchlight wasn't
+  running. Option "Sugerir aplicações novas" (`suggest_new_apps`), on by default.
 
 ## [1.0.0] — 2026-12-18
-### Alterado
-- Reescrito em Rust (CXX-Qt + QML) em vez de Python/PySide6: arranque mais rápido (sem os ~230 ms
-  de carregar o PySide6) e um único executável com a interface embutida.
-- A pesquisa de ficheiros no Baloo corre numa thread à parte, por isso a escrita nunca encrava.
-- Os ícones passam a vir do Kirigami (ícones do tema; os monocromáticos seguem a cor do texto).
-### Adicionado
-- Cores do tema do Plasma: a caixa, o texto e o destaque seguem o esquema de cores do sistema e
-  mudam na hora quando se troca de tema. Opção "Usar as cores do tema do Plasma" (`follow_theme`),
-  ligada por omissão; desligada, volta o modo claro/escuro manual.
-- Cantos do KWin: se o efeito Rounded Corners (`kwin4_effect_shapecorners`) estiver ativo, a caixa e o
-  desfoque usam o mesmo raio das janelas (`[Round-Corners] Size` no `kwinrc`). Opção "Usar os cantos do
-  KWin" (`follow_corners`), ligada por omissão; volta a ler o raio sempre que o Searchlight abre.
-- Ícones de ficheiros pelo tipo (PDF, documentos, pastas…).
-### Removido
-- `searchlight.py` e a dependência do PySide6.
+### Changed
+- Rewritten in Rust (CXX-Qt + QML) instead of Python/PySide6: faster startup (without the ~230 ms
+  of loading PySide6) and a single executable with the interface embedded.
+- Baloo file search runs on a separate thread, so typing never stalls.
+- Icons now come from Kirigami (theme icons; monochrome ones follow the text colour).
+### Added
+- Plasma theme colours: the box, the text and the highlight follow the system colour scheme and
+  change immediately when the theme changes. Option "Usar as cores do tema do Plasma" (`follow_theme`),
+  on by default; when off, the manual light/dark mode comes back.
+- KWin corners: if the Rounded Corners effect (`kwin4_effect_shapecorners`) is active, the box and the
+  blur use the same radius as windows (`[Round-Corners] Size` in `kwinrc`). Option "Usar os cantos do
+  KWin" (`follow_corners`), on by default; the radius is read again every time Searchlight opens.
+- File icons by type (PDF, documents, folders…).
+### Removed
+- `searchlight.py` and the PySide6 dependency.
 
 ## [0.4.2] — 2026-12-05
-### Corrigido
-- Ao abrir com o rato parado sobre a zona dos resultados, a opção por baixo do rato ficava
-  selecionada em vez da primeira. Agora o rato só muda a seleção quando se mexe.
+### Fixed
+- When opening with the mouse resting over the results area, the row under the mouse was selected
+  instead of the first one. The mouse now only changes the selection when it moves.
 
 ## [0.4.1] — 2026-11-04
-### Corrigido
-- Escrever no ambiente de trabalho não abria o Searchlight no Plasma 6.8: o Plasma passou a enviar o
-  texto por `org.freedesktop.Application.ActivateAction("Query", …)` em `/org/kde/krunner`,
-  que agora também é respondido.
+### Fixed
+- Typing on the desktop didn't open Searchlight on Plasma 6.8: Plasma now sends the text through
+  `org.freedesktop.Application.ActivateAction("Query", …)` on `/org/kde/krunner`, which is now
+  answered too.
 
 ## [0.4.0] — 2026-11-04
-### Adicionado
-- Opção "Substituir o KRunner": o Searchlight fica com o serviço D-Bus `org.kde.krunner`,
-  por isso escrever no ambiente de trabalho (sem janelas em foco) abre o Searchlight já com o texto.
-- Estado da substituição visível no painel de definições.
+### Added
+- "Substituir o KRunner" (Replace KRunner) option: Searchlight takes the `org.kde.krunner` D-Bus service,
+  so typing on the desktop (with no window focused) opens Searchlight with the text already in it.
+- Replacement status shown in the settings panel.
 
 ## [0.3.1] — 2026-11-03
-### Corrigido
-- Atualizar deixava a versão antiga a correr: o `install.sh` agora reinicia o Searchlight sozinho.
-### Adicionado
-- `searchlight --quit` para fechar a instância que está a correr.
+### Fixed
+- Updating left the old version running: `install.sh` now restarts Searchlight by itself.
+### Added
+- `searchlight --quit` to close the running instance.
 
 ## [0.3.0] — 2026-11-03
-### Adicionado
-- Painel de definições (engrenagem na caixa, ou escrever "definições"): opacidade, escurecer o fundo,
-  largura, distância ao topo, cantos, tema escuro, desfoque e pesquisa de ficheiros. Aplica na hora.
-- Fundo escurecido por trás da caixa (opção `dim`), com animação ao abrir.
-- Clicar fora da caixa fecha o Searchlight.
-- Versão visível no painel de definições e em `searchlight --version`.
-### Alterado
-- A janela cobre o ecrã; o desfoque fica só atrás da caixa.
-- Ícones com alternativas, para funcionar com temas Adwaita e Breeze.
+### Added
+- Settings panel (gear in the box, or type "definições"): opacity, background dimming, width,
+  distance from the top, corners, dark theme, blur and file search. Applies immediately.
+- Dimmed background behind the box (`dim` option), animated on opening.
+- Clicking outside the box closes Searchlight.
+- Version shown in the settings panel and in `searchlight --version`.
+### Changed
+- The window covers the screen; the blur is only behind the box.
+- Icons with fallbacks, so they work with the Adwaita and Breeze themes.
 
 ## [0.2.0] — 2026-11-03
-### Corrigido
-- A janela já não salta para cima e para baixo enquanto se escreve (altura fixa).
-### Adicionado
-- Opção `max_visible_rows`.
+### Fixed
+- The window no longer jumps up and down while typing (fixed height).
+### Added
+- `max_visible_rows` option.
 
 ## [0.1.0] — 2026-11-02
-### Adicionado
-- Primeira versão: caixa centrada e translúcida com desfoque do KWin.
-- Pesquisa de apps (ordenadas pelo uso), ficheiros (Baloo), calculadora, `>comando` e pesquisa na web.
-- Instância única com alternar por atalho; arranque automático com a sessão do Plasma.
+### Added
+- First version: centred, translucent box with KWin blur.
+- Search for apps (ranked by usage), files (Baloo), calculator, `>command` and web search.
+- Single instance toggled by a shortcut; starts automatically with the Plasma session.

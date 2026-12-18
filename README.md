@@ -1,108 +1,112 @@
-# Searchlight para KDE Plasma
+# Searchlight for KDE Plasma
 
-Versão: ver `VERSION` ou `searchlight --version`. Histórico de alterações em `CHANGELOG.md`.
+**English** | [Português](README.pt-PT.md)
 
-Lançador centrado, translúcido e com desfoque, ao estilo da extensão Search Light do GNOME.
-Escrito em Rust (lógica) e QML (interface), através da [CXX-Qt](https://github.com/KDAB/cxx-qt).
-Por omissão usa as cores e os ícones do tema do Plasma, e muda sozinho quando trocas de tema.
-Se tiveres o efeito [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) ativo,
-a caixa usa o mesmo raio dos cantos das janelas.
+Version: see `VERSION` or `searchlight --version`. Release history in `CHANGELOG.md`.
 
-## Instalar
+A centred, translucent, blurred launcher in the style of the GNOME Search Light extension.
+Written in Rust (logic) and QML (interface), using [CXX-Qt](https://github.com/KDAB/cxx-qt).
+By default it uses the colours and icons of your Plasma theme, and updates by itself when you switch themes.
+If the [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) effect is active,
+the search box uses the same corner radius as your windows.
+
+> The interface is currently in Portuguese only.
+
+## Install
 ```
 cd searchlight-kde
 sh install.sh
 ```
-Precisa de `rust`, `qt6-base`, `qt6-declarative` e `kirigami` (o `install.sh` instala os que faltarem).
-A compilação fica em `~/.cache/searchlight-build`; a primeira demora alguns minutos.
-Depois: **Definições do Sistema → Teclado → Atalhos → Adicionar novo → Comando**, comando
-`~/.local/bin/searchlight`, e atribui o atalho (ex.: Super+Espaço). Se quiseres usar a tecla Super
-sozinha, tira-a primeiro do Lançador de aplicações / Vista geral.
+Requires `rust`, `qt6-base`, `qt6-declarative` and `kirigami` (`install.sh` installs any that are missing).
+The build goes to `~/.cache/searchlight-build`; the first one takes a few minutes.
+Then go to **System Settings → Keyboard → Shortcuts → Add New → Command**, use the command
+`~/.local/bin/searchlight`, and assign a shortcut (e.g. Meta+Space). To use the Meta key on its own,
+first remove it from the Application Launcher / Overview.
 
-## O que pesquisa
-- **Apps** — ordena por relevância e pelas que usas mais; uma app acabada de instalar aparece logo,
-  e é sugerida da primeira vez que abres o Searchlight com a caixa vazia
-- **Ficheiros** — através do Baloo (a partir de 3 letras)
-- **Contas** — `2*(3+4)`, `sqrt(2)`, `15%4`; Enter copia o resultado
-- **Comandos** — `>comando` corre-o na shell
-- **Web** — última linha, abre no navegador
+## What it searches
+- **Apps**: ranked by relevance and by the ones you use most. A newly installed app shows up straight away,
+  and is suggested the first time you open Searchlight with an empty search box
+- **Files**: through Baloo (from 3 letters)
+- **Maths**: `2*(3+4)`, `sqrt(2)`, `15%4`; Enter copies the result
+- **Commands**: `>command` runs it in the shell
+- **Web**: the last row, opens in the browser
 
-Os resultados aparecem separados por tipo (pode desligar-se nas definições). Quando não cabem na caixa,
-aparece uma barra de deslocação e a lista desloca-se com a roda do rato.
+Results are grouped by type (this can be turned off in the settings). When they don't fit in the box,
+a scroll bar appears and the list scrolls with the mouse wheel.
 
-Teclas: ↑/↓ ou Tab para escolher, Enter para abrir, Esc para fechar. Fecha também ao clicar fora da caixa.
+Keys: ↑/↓ or Tab to choose, Enter to open, Esc to close. Clicking outside the box also closes it.
 
-## Escrever no ambiente de trabalho (substituir o KRunner)
-Quando não há nenhuma janela em foco e escreves, o Plasma envia o texto ao KRunner por D-Bus.
-Com esta opção, quem responde é o Searchlight.
+## Typing on the desktop (replacing KRunner)
+When no window has focus and you start typing, Plasma sends the text to KRunner over D-Bus.
+With this option, Searchlight answers instead.
 
-1. Desligar e bloquear o KRunner (para não ficar com o serviço antes do Searchlight):
+1. Stop and mask KRunner (so it doesn't take the service before Searchlight does):
    ```
-   systemctl --user list-unit-files | grep -i krunner   # confirma o nome (normalmente plasma-krunner.service)
+   systemctl --user list-unit-files | grep -i krunner   # check the name (usually plasma-krunner.service)
    systemctl --user mask --now plasma-krunner.service
    pkill krunner
    ```
-2. Manter ligada a opção do Plasma que envia o que se escreve no ambiente de trabalho:
+2. Keep the Plasma option that sends what you type on the desktop turned on:
    ```
    kwriteconfig6 --file krunnerrc --group General --key ActivateWhenTypingOnDesktop true
    ```
-3. No Searchlight: engrenagem → **Substituir o KRunner**. O estado aparece por baixo do interruptor.
-4. Em Definições → Atalhos → KRunner, tira os atalhos Alt+Espaço / Alt+F2 (ou dá-os ao Searchlight).
+3. In Searchlight: gear → **Substituir o KRunner** (Replace KRunner). The status shows below the switch.
+4. In System Settings → Shortcuts → KRunner, remove the Alt+Space / Alt+F2 shortcuts (or give them to Searchlight).
 
-Para voltar ao KRunner: desliga a opção no Searchlight e corre
+To go back to KRunner: turn the option off in Searchlight and run
 `systemctl --user unmask plasma-krunner.service`.
 
-## Configurar
-Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar a opacidade,
-o escurecimento do fundo, a largura, a posição, os cantos e o tema (cores do Plasma ou claro/escuro manual). Aplica na hora e fica gravado.
-Esc fecha o painel de definições.
+## Settings
+Click the **gear** on the right of the box (or type "definições") to change the opacity,
+the background dimming, the width, the position, the corners and the theme (Plasma colours or manual light/dark).
+Changes apply immediately and are saved. Esc closes the settings panel.
 
-Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app depois com
+Everything is stored in `~/.config/searchlight.json`; you can also edit it by hand (then restart the app with
 `searchlight --quit; searchlight --daemon &`):
 
-| opção | o quê |
+| option | what it does |
 |---|---|
-| `width` | largura da caixa |
-| `top` | distância ao topo (0.22 = 22 % do ecrã) |
-| `follow_theme` | `true` usa as cores do esquema do Plasma; `false` usa `dark` |
-| `dark` | `true` escuro, `false` claro (só quando `follow_theme` está desligado) |
-| `opacity` | opacidade da caixa (menos = mais vidro) |
-| `dim` | quanto escurece o ecrã por trás (0 = nada, 0.8 = quase preto) |
-| `max_visible_rows` | resultados visíveis de uma vez |
-| `radius` | cantos arredondados (quando não segue o KWin) |
-| `follow_corners` | `true` usa o raio do efeito Rounded Corners do KWin, se estiver ativo |
-| `blur` | desfoque do KWin por trás |
-| `max_results` | número máximo de apps |
-| `file_search` | pesquisar ficheiros no Baloo |
-| `suggest_new_apps` | sugerir as apps acabadas de instalar ao abrir |
-| `group_results` | separar os resultados por tipo, com cabeçalhos |
-| `web_search` | URL do motor de pesquisa (`{}` = texto) |
-| `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
+| `width` | width of the box |
+| `top` | distance from the top (0.22 = 22% of the screen) |
+| `follow_theme` | `true` uses the Plasma colour scheme; `false` uses `dark` |
+| `dark` | `true` dark, `false` light (only when `follow_theme` is off) |
+| `opacity` | opacity of the box (lower = more glass) |
+| `dim` | how much the screen behind is darkened (0 = none, 0.8 = almost black) |
+| `max_visible_rows` | results visible at once |
+| `radius` | rounded corners (when not following KWin) |
+| `follow_corners` | `true` uses the radius of KWin's Rounded Corners effect, if it is active |
+| `blur` | KWin blur behind the box |
+| `max_results` | maximum number of apps |
+| `file_search` | search files with Baloo |
+| `suggest_new_apps` | suggest newly installed apps when opening |
+| `group_results` | group results by type, with headers |
+| `web_search` | search engine URL (`{}` = the text) |
+| `replace_krunner` | answer in place of KRunner (typing on the desktop) |
 
-O aspeto está todo em `qml/Searchlight.qml`. Fica embutido no executável, por isso depois de
-mexer é preciso voltar a correr o `install.sh`.
+The look lives entirely in `qml/Searchlight.qml`. It is embedded in the executable, so after
+changing it you need to run `install.sh` again.
 
-## Estrutura do código
-- `src/main.rs` — arranque, instância única, `--quit`/`--version`
-- `src/backend.rs` — objeto `Backend` usado pelo QML (pesquisa, ativar, definições, desfoque)
-- `src/apps.rs` — leitura dos `.desktop` e pontuação
-- `src/newapps.rs` — apps novas por sugerir (`~/.local/share/searchlight/apps.json`)
-- `src/calc.rs` — calculadora (com testes: `cargo test`)
-- `src/krunner.rs` — substituição do KRunner por D-Bus (zbus)
-- `src/corners.rs` — raio do efeito Rounded Corners do KWin
-- `src/x11.rs` — desfoque do KWin e janela fora da barra de tarefas/Alt+Tab (XWayland, x11rb)
-- `src/launch.rs` — lançar apps, ficheiros e comandos
-- `qml/Searchlight.qml` — interface
+## Code layout
+- `src/main.rs`: startup, single instance, `--quit`/`--version`
+- `src/backend.rs`: the `Backend` object used by the QML (search, activate, settings, blur)
+- `src/apps.rs`: reading `.desktop` files and scoring
+- `src/newapps.rs`: new apps waiting to be suggested (`~/.local/share/searchlight/apps.json`)
+- `src/calc.rs`: calculator (with tests: `cargo test`)
+- `src/krunner.rs`: replacing KRunner over D-Bus (zbus)
+- `src/corners.rs`: radius of KWin's Rounded Corners effect
+- `src/x11.rs`: KWin blur, and keeping the window out of the taskbar/Alt+Tab (XWayland, x11rb)
+- `src/launch.rs`: launching apps, files and commands
+- `qml/Searchlight.qml`: interface
 
-## Notas
-- Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
-  sem bibliotecas extra. As apps que lança voltam a usar Wayland normalmente.
-- O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
-- Os efeitos de abrir/fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. Como a janela
-  ocupa o ecrã, o efeito anima o fundo escurecido e a caixa juntos; o Desvanecer é o que fica mais natural.
-- Enquanto o Searchlight está aberto, o menu global da janela anterior desaparece da barra de topo
-  (o Plasma mostra o menu da janela ativa); volta ao fechar.
-- Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em
-  Definições → Gestão de janelas → Comportamento das janelas.
-- Desinstalar: `rm -r ~/.local/share/searchlight ~/.cache/searchlight-build ~/.local/bin/searchlight ~/.config/searchlight.json
+## Notes
+- It runs through XWayland on purpose: that is how it can centre the window and ask KWin for blur
+  without extra libraries. The apps it launches use Wayland as usual.
+- Blur needs the "Blur" effect turned on (System Settings → Window Management → Desktop Effects).
+- KWin's window open/close effects (Fade, Scale…) apply to Searchlight. Since the window covers the
+  screen, the effect animates the dimmed background and the box together; Fade looks the most natural.
+- While Searchlight is open, the global menu of the previous window disappears from the top panel
+  (Plasma shows the menu of the active window); it comes back when Searchlight closes.
+- If the window opens without keyboard focus, set "Focus stealing prevention" to "Low" in
+  System Settings → Window Management → Window Behavior.
+- Uninstall: `rm -r ~/.local/share/searchlight ~/.cache/searchlight-build ~/.local/bin/searchlight ~/.config/searchlight.json
   ~/.local/share/applications/searchlight.desktop ~/.config/autostart/searchlight.desktop`
