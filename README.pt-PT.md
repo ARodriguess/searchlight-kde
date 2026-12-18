@@ -8,7 +8,8 @@ Lançador centrado, translúcido e com desfoque, ao estilo da extensão Search L
 Escrito em Rust (lógica) e QML (interface), através da [CXX-Qt](https://github.com/KDAB/cxx-qt).
 Por omissão usa as cores e os ícones do tema do Plasma, e muda sozinho quando trocas de tema.
 Se tiveres o efeito [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) ativo,
-a caixa usa o mesmo raio dos cantos das janelas.
+a caixa usa o mesmo raio dos cantos das janelas (o Searchlight põe-se na lista de exclusões do efeito,
+para ele não desenhar cantos à volta da janela de ecrã inteiro).
 
 A interface existe em português e em inglês e, por omissão, segue o idioma do Plasma.
 

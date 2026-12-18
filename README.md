@@ -8,7 +8,8 @@ A centred, translucent, blurred launcher in the style of the GNOME Search Light 
 Written in Rust (logic) and QML (interface), using [CXX-Qt](https://github.com/KDAB/cxx-qt).
 By default it uses the colours and icons of your Plasma theme, and updates by itself when you switch themes.
 If the [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) effect is active,
-the search box uses the same corner radius as your windows.
+the search box uses the same corner radius as your windows (Searchlight adds itself to the effect's
+exclusion list, so the effect doesn't draw corners around the full-screen window).
 
 The interface is available in English and Portuguese, and by default follows the Plasma language.
 

@@ -7,6 +7,15 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.4.3] — 2026-12-18
+### Fixed
+- With the KWin Rounded Corners effect active, rounded corners and an outline appeared around the whole
+  screen (since 1.4.2 the window is a normal window, which the effect rounds). Searchlight now adds itself
+  to the effect's exclusion list (`[Round-Corners] Exclusions` in `kwinrc`) and reloads the effect;
+  the box keeps the same corners as before.
+- The blur appeared again before the box outline: it is now requested two frames after the contents
+  become visible.
+
 ## [1.4.2] — 2026-12-18
 ### Fixed
 - The box still jumped when opening with a maximised window and a smaller active window, sometimes with a

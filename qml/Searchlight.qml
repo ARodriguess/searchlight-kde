@@ -159,10 +159,24 @@ Window {
                                           Math.round(s.width * d), Math.round(s.height * d))) {
             placeCheck.stop()
             placed = true
-            updateBlur()
+            // o desfoque é desenhado pelo KWin logo que é pedido: pedi-lo só depois de o Qt
+            // desenhar o conteúdo (agora visível), senão aparece antes do contorno da caixa
+            blurFrames = 2
+            blurFallback.restart()
         }
     }
-    onFrameSwapped: firstFrame()
+    // fotogramas a esperar antes de pedir o desfoque (um que já estivesse a ser desenhado ainda
+    // não tem o conteúdo); limite de 100 ms se o Qt não desenhar mais nada
+    property int blurFrames: 0
+    function blurNow(force) {
+        if (blurFrames <= 0) return
+        if (!force && --blurFrames > 0) return
+        blurFrames = 0
+        blurFallback.stop()
+        updateBlur()
+    }
+    Timer { id: blurFallback; interval: 100; onTriggered: win.blurNow(true) }
+    onFrameSwapped: { firstFrame(); blurNow(false) }
     onXChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
     onYChanged: {
         if (!placed) checkPlaced(false)     // o KWin acabou de mudar a janela de sítio

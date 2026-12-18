@@ -7,6 +7,15 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.4.3] — 2026-12-18
+### Corrigido
+- Com o efeito Rounded Corners do KWin ativo, apareciam cantos arredondados e um contorno à volta do ecrã
+  inteiro (desde a 1.4.2 a janela é normal, e o efeito arredonda-a). O Searchlight passa a pôr-se na lista
+  de exclusões do efeito (`[Round-Corners] Exclusions` no `kwinrc`) e recarrega o efeito; a caixa mantém
+  os mesmos cantos de antes.
+- O desfoque voltava a aparecer antes do contorno da caixa: agora é pedido dois fotogramas depois de o
+  conteúdo ficar visível.
+
 ## [1.4.2] — 2026-12-18
 ### Corrigido
 - A caixa ainda saltava ao abrir com uma janela maximizada e outra mais pequena ativa, às vezes com um
