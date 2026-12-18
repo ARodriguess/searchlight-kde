@@ -1,0 +1,190 @@
+From 8ec3d21b489569f4d1e8614047f517c75247afe2 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Andr=C3=A9=20Rodrigues?= <andrefgr16@gmail.com>
+Date: Fri, 18 Dec 2026 10:38:20 +0000
+Subject: [PATCH] =?UTF-8?q?Searchlight=201.3.1:=20escurecimento=20at=C3=A9?=
+ =?UTF-8?q?=20ao=20topo,=20pain=C3=A9is=20por=20cima?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+O KWin punha a janela abaixo do painel de topo; agora é pedida de novo com o ecrã
+inteiro (_NET_MOVERESIZE_WINDOW). Sem "manter por cima", os painéis ficam por cima
+do escurecimento, como estavam.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md        |  7 +++++++
+ Cargo.lock          |  2 +-
+ Cargo.toml          |  2 +-
+ VERSION             |  2 +-
+ qml/Searchlight.qml | 15 ++++++++++++++-
+ src/backend.rs      | 10 ++++++++++
+ src/x11.rs          | 20 +++++++++++++++++++-
+ 7 files changed, 53 insertions(+), 5 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index e3fadeb..6bd78d8 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,13 @@ Versões no formato MAJOR.MINOR.PATCH:
+ - **PATCH** sobe com correções;
+ - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
+ 
++## [1.3.1] — 2026-12-18
++### Corrigido
++- O ecrã escurecido não chegava ao topo: o KWin punha a janela abaixo do painel de topo, e a faixa à volta
++  de um painel flutuante ficava por escurecer. Agora a janela volta a ocupar o ecrã inteiro depois de aparecer.
++- Os painéis do Plasma ficam por cima do escurecimento, tal como estavam antes de abrir o Searchlight
++  (a janela deixou de pedir "manter por cima de todas").
++
+ ## [1.3.0] — 2026-12-18
+ ### Alterado
+ - A janela passa a ser do tipo "diálogo": os efeitos de abrir e fechar janelas do KWin (Desvanecer, Escala,
+diff --git a/Cargo.lock b/Cargo.lock
+index ae67ca4..886806a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -674,7 +674,7 @@ checksum = "d68f2ec51b097e4c1a75b681a8bec621909b5e91f15bb7b840c4f2f7b01148b2"
+ 
+ [[package]]
+ name = "searchlight"
+-version = "1.3.0"
++version = "1.3.1"
+ dependencies = [
+  "cxx",
+  "cxx-qt",
+diff --git a/Cargo.toml b/Cargo.toml
+index cd92631..7cff08f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "searchlight"
+-version = "1.3.0"
++version = "1.3.1"
+ edition = "2021"
+ description = "Lançador centrado para o KDE Plasma, ao estilo do Search Light"
+ license = "MIT"
+diff --git a/VERSION b/VERSION
+index f0bb29e..3a3cd8c 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-1.3.0
++1.3.1
+diff --git a/qml/Searchlight.qml b/qml/Searchlight.qml
+index a7f2d5a..a105281 100644
+--- a/qml/Searchlight.qml
++++ b/qml/Searchlight.qml
+@@ -54,7 +54,9 @@ Window {
+     title: "Searchlight"
+     // diálogo (e não ferramenta) para os efeitos de abrir/fechar do KWin (Desvanecer, Escala…)
+     // atuarem; o backend tira-a da barra de tarefas, do paginador e do Alt+Tab
+-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog
++    // sem "manter por cima": a janela fica na camada normal (ativa, por cima das outras janelas)
++    // e os painéis do Plasma continuam por cima dela, sem escurecer, como estavam
++    flags: Qt.FramelessWindowHint | Qt.Dialog
+ 
+     function toggle() {
+         if (visible) { hide(); return }
+@@ -100,8 +102,19 @@ Window {
+         waitingFrame = false
+         firstFrameFallback.stop()
+         backend.prepareWindow()
++        coverScreen()
+         updateBlur()
+     }
++    // o KWin põe a janela na área livre (abaixo do painel de topo); voltar a pedir o ecrã
++    // inteiro, para o escurecimento chegar ao rebordo à volta de um painel flutuante
++    function coverScreen() {
++        const s = screen
++        if (x !== s.virtualX || y !== s.virtualY || width !== s.width || height !== s.height) {
++            const d = Screen.devicePixelRatio
++            backend.coverScreen(Math.round(s.virtualX * d), Math.round(s.virtualY * d),
++                                Math.round(s.width * d), Math.round(s.height * d))
++        }
++    }
+     onFrameSwapped: firstFrame()
+     Timer { id: firstFrameFallback; interval: 150; onTriggered: win.firstFrame() }
+     onClosing: (close) => {
+diff --git a/src/backend.rs b/src/backend.rs
+index ffe419d..08a077d 100644
+--- a/src/backend.rs
++++ b/src/backend.rs
+@@ -42,6 +42,10 @@ pub mod qobject {
+         #[cxx_name = "prepareWindow"]
+         fn prepare_window(self: Pin<&mut Backend>);
+ 
++        #[qinvokable]
++        #[cxx_name = "coverScreen"]
++        fn cover_screen(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32);
++
+         #[qinvokable]
+         #[cxx_name = "updateBlur"]
+         fn update_blur(self: Pin<&mut Backend>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool);
+@@ -617,6 +621,12 @@ impl qobject::Backend {
+         }
+     }
+ 
++    pub fn cover_screen(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32) {
++        if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
++            x11.cover(x, y, w, h);
++        }
++    }
++
+     pub fn update_blur(mut self: Pin<&mut Self>, x: i32, y: i32, w: i32, h: i32, r: i32, on: bool) {
+         if let Some(x11) = self.as_mut().rust_mut().x11.as_mut() {
+             if on {
+diff --git a/src/x11.rs b/src/x11.rs
+index cde21a1..d632cfb 100644
+--- a/src/x11.rs
++++ b/src/x11.rs
+@@ -17,6 +17,7 @@ pub struct X11 {
+     pid_atom: u32,
+     name_atom: u32,
+     state_atom: u32,
++    moveresize_atom: u32,
+     skip_atoms: [u32; 3],
+     window: Option<Window>,
+ }
+@@ -30,12 +31,13 @@ impl X11 {
+         let pid_atom = atom(b"_NET_WM_PID")?;
+         let name_atom = atom(b"_NET_WM_NAME")?;
+         let state_atom = atom(b"_NET_WM_STATE")?;
++        let moveresize_atom = atom(b"_NET_MOVERESIZE_WINDOW")?;
+         let skip_atoms = [
+             atom(b"_NET_WM_STATE_SKIP_TASKBAR")?,
+             atom(b"_NET_WM_STATE_SKIP_PAGER")?,
+             atom(b"_KDE_NET_WM_STATE_SKIP_SWITCHER")?,
+         ];
+-        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, skip_atoms, window: None })
++        Some(Self { conn, root, blur_atom, pid_atom, name_atom, state_atom, moveresize_atom, skip_atoms, window: None })
+     }
+ 
+     /// Procura a janela do Searchlight: deste processo e com o título "Searchlight".
+@@ -123,6 +125,22 @@ impl X11 {
+         let _ = self.conn.flush();
+     }
+ 
++    /// Pede ao KWin a geometria indicada (ecrã inteiro), como um paginador: as janelas que se
++    /// colocam sozinhas ficam presas à área livre, abaixo do painel de topo.
++    pub fn cover(&mut self, x: i32, y: i32, w: i32, h: i32) {
++        let Some(win) = self.window() else { return };
++        // gravidade estática (10) + x, y, largura e altura definidos (bits 8–11) + origem: paginador (2, bits 12–15)
++        let flags: u32 = 10 | (0xF << 8) | (2 << 12);
++        let ev = ClientMessageEvent::new(32, win, self.moveresize_atom, [flags, x as u32, y as u32, w as u32, h as u32]);
++        let _ = self.conn.send_event(
++            false,
++            self.root,
++            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
++            ev,
++        );
++        let _ = self.conn.flush();
++    }
++
+     pub fn clear(&mut self) {
+         if let Some(w) = self.window() {
+             let _ = self.conn.delete_property(w, self.blur_atom);
+-- 
+2.56.1
+
