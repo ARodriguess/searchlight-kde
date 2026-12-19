@@ -11,7 +11,8 @@ If the [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners
 the search box uses the same corner radius as your windows (Searchlight adds itself to the effect's
 exclusion list, so the effect doesn't draw corners around the full-screen window).
 
-The interface is available in English and Portuguese, and by default follows the Plasma language.
+The interface follows the Plasma language: English, Portuguese, French, German or Spanish (English for any other).
+You can also set it to English or Portuguese in the settings.
 
 ## Install
 ```
@@ -85,7 +86,7 @@ Everything is stored in `~/.config/searchlight.json`; you can also edit it by ha
 | `group_results` | group results by type, with headers |
 | `web_search` | search engine URL (`{}` = the text) |
 | `replace_krunner` | answer in place of KRunner (typing on the desktop) |
-| `language` | interface language: `"system"` (the Plasma one), `"pt"` or `"en"` |
+| `language` | interface language: `"system"` (the Plasma one; the only way to get French, German or Spanish), `"pt"` or `"en"` |
 
 The look lives entirely in `qml/Searchlight.qml`. It is embedded in the executable, so after
 changing it you need to run `install.sh` again.
@@ -100,7 +101,7 @@ changing it you need to run `install.sh` again.
 - `src/corners.rs`: radius of KWin's Rounded Corners effect
 - `src/x11.rs`: KWin blur, and keeping the window out of the taskbar/Alt+Tab (XWayland, x11rb)
 - `src/launch.rs`: launching apps, files and commands
-- `src/i18n.rs`: interface language (Portuguese/English)
+- `src/i18n.rs`: interface language; the translations are in `i18n/*.json` (the English text is the key)
 - `qml/Searchlight.qml`: interface
 
 ## Notes

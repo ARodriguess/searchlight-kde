@@ -30,8 +30,9 @@ Window {
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
     // idioma: o Rust decide (opção "language", por omissão o do Plasma) e o QML escolhe o texto
-    readonly property bool en: backend.lang === "en"
-    function t(pt, en) { return win.en ? en : pt }
+    // os textos estão em inglês no código; `strings` traz as traduções do idioma em uso (i18n/*.json)
+    readonly property var strings: JSON.parse(backend.strings)
+    function t(en) { return strings[en] || en }
 
     // ---- cantos: os do efeito Rounded Corners do KWin, se estiver ativo e a opção ligada
     readonly property bool kwinCorners: backend.kwinRadius >= 0
@@ -413,10 +414,14 @@ Window {
             text: ch.label
             color: win.fg
             font.pixelSize: 14
+            elide: Text.ElideRight
             anchors.left: parent.left
+            anchors.right: choiceBox.left
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
         }
         Rectangle {
+            id: choiceBox
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: buttons.implicitWidth + 4
@@ -562,7 +567,7 @@ Window {
                     Text {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
-                        text: win.t("Escreve para pesquisar…", "Type to search…")
+                        text: win.t("Type to search…")
                         font: input.font
                         color: win.fgDim
                         visible: input.text.length === 0
@@ -652,42 +657,42 @@ Window {
                     spacing: 10
 
                     SlChoice {
-                        label: win.t("Idioma", "Language"); key: "language"; fallback: "system"
-                        choices: [["system", win.t("Sistema", "System")], ["pt", "Português"], ["en", "English"]]
+                        label: win.t("Language"); key: "language"; fallback: "system"
+                        choices: [["system", win.t("System")], ["pt", "Português"], ["en", "English"]]
                     }
-                    SlSlider { label: win.t("Opacidade da caixa", "Box opacity"); key: "opacity"; from: 0.2; to: 1 }
-                    SlSlider { label: win.t("Escurecer o fundo", "Dim the background"); key: "dim"; from: 0; to: 0.8 }
+                    SlSlider { label: win.t("Box opacity"); key: "opacity"; from: 0.2; to: 1 }
+                    SlSlider { label: win.t("Dim the background"); key: "dim"; from: 0; to: 0.8 }
                     SlSlider {
-                        label: win.t("Largura", "Width"); key: "width"; from: 480; to: 1100; step: 10
+                        label: win.t("Width"); key: "width"; from: 480; to: 1100; step: 10
                         format: (v) => Math.round(v) + " px"
                     }
-                    SlSlider { label: win.t("Distância ao topo", "Distance from the top"); key: "top"; from: 0.05; to: 0.5 }
+                    SlSlider { label: win.t("Distance from the top"); key: "top"; from: 0.05; to: 0.5 }
                     SlSwitch {
-                        label: win.t("Usar os cantos do KWin", "Use the KWin corners") + " (" + backend.kwinRadius + " px)"; key: "follow_corners"
+                        label: win.t("Use the KWin corners") + " (" + backend.kwinRadius + " px)"; key: "follow_corners"
                         visible: win.kwinCorners
                     }
                     SlSlider {
-                        label: win.t("Cantos arredondados", "Rounded corners"); key: "radius"; from: 0; to: 32; step: 1
+                        label: win.t("Rounded corners"); key: "radius"; from: 0; to: 32; step: 1
                         visible: !win.followCorners
                         format: (v) => Math.round(v) + " px"
                     }
-                    SlSwitch { label: win.t("Usar as cores do tema do Plasma", "Use the Plasma theme colours"); key: "follow_theme" }
-                    SlSwitch { label: win.t("Tema escuro", "Dark theme"); key: "dark"; visible: !win.follow }
-                    SlSwitch { label: win.t("Desfoque por trás da caixa", "Blur behind the box"); key: "blur" }
+                    SlSwitch { label: win.t("Use the Plasma theme colours"); key: "follow_theme" }
+                    SlSwitch { label: win.t("Dark theme"); key: "dark"; visible: !win.follow }
+                    SlSwitch { label: win.t("Blur behind the box"); key: "blur" }
                     SlChoice {
-                        label: win.t("Efeito ao abrir e fechar", "Open and close effect"); key: "animation"; fallback: "fade"
-                        choices: [["none", win.t("Nenhum", "None")], ["fade", win.t("Desvanecer", "Fade")],
-                                  ["scale", win.t("Escala", "Scale")], ["slide", win.t("Deslizar", "Slide")]]
+                        label: win.t("Open and close effect"); key: "animation"; fallback: "fade"
+                        choices: [["none", win.t("None")], ["fade", win.t("Fade")],
+                                  ["scale", win.t("Scale")], ["slide", win.t("Slide")]]
                     }
                     SlChoice {
-                        label: win.t("Velocidade do efeito", "Effect speed"); key: "animation_speed"; fallback: "normal"
+                        label: win.t("Effect speed"); key: "animation_speed"; fallback: "normal"
                         visible: win.effect !== "none"
-                        choices: [["fast", win.t("Rápida", "Fast")], ["normal", "Normal"], ["slow", win.t("Lenta", "Slow")]]
+                        choices: [["fast", win.t("Fast")], ["normal", win.t("Normal")], ["slow", win.t("Slow")]]
                     }
-                    SlSwitch { label: win.t("Pesquisar ficheiros", "Search files"); key: "file_search" }
-                    SlSwitch { label: win.t("Sugerir aplicações novas", "Suggest new applications"); key: "suggest_new_apps" }
-                    SlSwitch { label: win.t("Separar os resultados por tipo", "Group results by type"); key: "group_results" }
-                    SlSwitch { label: win.t("Substituir o KRunner", "Replace KRunner"); key: "replace_krunner" }
+                    SlSwitch { label: win.t("Search files"); key: "file_search" }
+                    SlSwitch { label: win.t("Suggest new applications"); key: "suggest_new_apps" }
+                    SlSwitch { label: win.t("Group results by type"); key: "group_results" }
+                    SlSwitch { label: win.t("Replace KRunner"); key: "replace_krunner" }
                     Text {
                         width: parent.width
                         visible: !!win.cfg.replace_krunner

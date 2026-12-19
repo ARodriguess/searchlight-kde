@@ -16,7 +16,7 @@ pub mod qobject {
         #[qproperty(QString, status)]
         #[qproperty(QString, version)]
         #[qproperty(i32, kwin_radius, cxx_name = "kwinRadius")]
-        #[qproperty(QString, lang)]
+        #[qproperty(QString, strings)]
         type Backend = super::BackendRust;
 
         #[qinvokable]
@@ -144,11 +144,11 @@ fn icon_source(name: &str) -> String {
 fn item(kind: &'static str, title: &str, subtitle: &str, icon: &str, fallback: &str, data: &str) -> Item {
     let group = match kind {
         "settings" => "Searchlight",
-        "calc" => tr("Calculadora", "Calculator"),
-        "command" => tr("Comando", "Command"),
-        "app" => tr("Aplicações", "Applications"),
-        "file" => tr("Ficheiros", "Files"),
-        "web" => tr("Pesquisa na web", "Web search"),
+        "calc" => tr("Calculator"),
+        "command" => tr("Command"),
+        "app" => tr("Applications"),
+        "file" => tr("Files"),
+        "web" => tr("Web search"),
         _ => "",
     };
     Item {
@@ -177,7 +177,7 @@ pub struct BackendRust {
     status: QString,
     version: QString,
     kwin_radius: i32,
-    lang: QString,
+    strings: QString,
     cfg: Config,
     items: Vec<Item>,
     apps: Arc<Vec<App>>,
@@ -210,7 +210,7 @@ impl Default for BackendRust {
             status: QString::from(krunner::off()),
             version: QString::from(crate::VERSION),
             kwin_radius: -1,
-            lang: QString::from(i18n::code()),
+            strings: QString::from(i18n::strings()),
             cfg,
             items: Vec::new(),
             apps: Arc::new(apps),
@@ -462,12 +462,12 @@ impl qobject::Backend {
                 for id in me.new_apps.pending().iter().take(max) {
                     if let Some(a) = me.apps.iter().find(|a| &a.id == id) {
                         let sub = if a.subtitle.is_empty() {
-                            tr("Nova aplicação", "New application").to_string()
+                            tr("New application").to_string()
                         } else {
-                            format!("{} · {}", tr("Nova aplicação", "New application"), a.subtitle)
+                            format!("{} · {}", tr("New application"), a.subtitle)
                         };
                         let mut it = item("app", &a.name, &sub, &a.icon, "application-x-executable", &a.id);
-                        it.group = tr("Aplicações novas", "New applications");
+                        it.group = tr("New applications");
                         res.push(it);
                     }
                 }
@@ -480,7 +480,7 @@ impl qobject::Backend {
         if let Some(cmd) = text.trim_start().strip_prefix('>') {
             let cmd = cmd.trim();
             if !cmd.is_empty() {
-                res.push(item("command", cmd, tr("Correr comando", "Run command"), "utilities-terminal", "system-run", cmd));
+                res.push(item("command", cmd, tr("Run command"), "utilities-terminal", "system-run", cmd));
             }
             self.set_items(res);
             return;
@@ -488,12 +488,13 @@ impl qobject::Backend {
         if q.chars().count() >= 3
             && ["searchlight", "definições", "definicoes", "configurar", "settings", "preferences", "configure"]
                 .iter()
+                .chain(i18n::settings_words())
                 .any(|w| w.starts_with(&q))
         {
             res.push(item(
                 "settings",
-                tr("Definições do Searchlight", "Searchlight settings"),
-                tr("Opacidade, escurecer o fundo, tamanho…", "Opacity, background dimming, size…"),
+                tr("Searchlight settings"),
+                tr("Opacity, background dimming, size…"),
                 GEAR_ICON.0,
                 GEAR_ICON.1,
                 "",
@@ -502,7 +503,7 @@ impl qobject::Backend {
         if let Some(v) = calc::calculate(&q) {
             // a calculadora escreve com vírgula decimal; em inglês usa-se o ponto
             let v = if i18n::en() { v.replace(',', ".") } else { v };
-            let sub = format!("{trimmed} =  · {}", tr("Enter para copiar", "Enter to copy"));
+            let sub = format!("{trimmed} =  · {}", tr("Enter to copy"));
             res.push(item("calc", &v, &sub, "accessories-calculator", "applications-education-mathematics", &v));
         }
 
@@ -525,12 +526,8 @@ impl qobject::Backend {
         if !config::get_str(&self.rust().cfg, "web_search").is_empty() {
             res.push(item(
                 "web",
-                &if i18n::en() {
-                    format!("Search the web for “{trimmed}”")
-                } else {
-                    format!("Pesquisar «{trimmed}» na web")
-                },
-                tr("Navegador", "Browser"),
+                &tr("Search the web for “{}”").replace("{}", &trimmed),
+                tr("Browser"),
                 "internet-web-browser",
                 "applications-internet",
                 &trimmed,
@@ -638,7 +635,7 @@ impl qobject::Backend {
         if !i18n::apply(&config::get_str(&self.rust().cfg, "language")) {
             return;
         }
-        self.as_mut().set_lang(QString::from(i18n::code()));
+        self.as_mut().set_strings(QString::from(i18n::strings()));
         let status = if self.rust().krunner.is_some() {
             krunner::active()
         } else if config::get_bool(&self.rust().cfg, "replace_krunner") {

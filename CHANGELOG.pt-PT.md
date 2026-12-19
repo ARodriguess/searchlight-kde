@@ -7,6 +7,13 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.6.0] — 2026-12-19
+### Adicionado
+- Interface em francês, alemão e espanhol. São usados quando o idioma está em **Sistema** e o Plasma está num
+  deles; com qualquer outro idioma do sistema a interface fica em inglês. O português e o inglês continuam
+  a poder ser escolhidos nas definições.
+- Escrever "paramètres", "Einstellungen" ou "ajustes" também encontra as definições quando a interface está nesse idioma.
+
 ## [1.5.0] — 2026-12-19
 ### Adicionado
 - Efeitos ao abrir e fechar, à escolha nas definições: **Nenhum**, **Desvanecer** (por omissão), **Escala** e

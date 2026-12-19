@@ -7,6 +7,13 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.6.0] — 2026-12-19
+### Added
+- Interface in French, German and Spanish. They are used when the language is set to **System** and Plasma is
+  in one of them; with any other system language the interface is in English. Portuguese and English can
+  still be chosen in the settings.
+- Typing "paramètres", "Einstellungen" or "ajustes" also finds the settings when the interface is in that language.
+
 ## [1.5.0] — 2026-12-19
 ### Added
 - Open and close effects, chosen in the settings: **None**, **Fade** (default), **Scale** and **Slide**, with
