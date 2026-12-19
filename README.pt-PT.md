@@ -59,7 +59,7 @@ Para voltar ao KRunner: desliga a opção no Searchlight e corre
 
 ## Configurar
 Carrega na **engrenagem** à direita da caixa (ou escreve "definições") para mudar o idioma, a opacidade,
-o escurecimento do fundo, a largura, a posição, os cantos e o tema (cores do Plasma ou claro/escuro manual). Aplica na hora e fica gravado.
+o escurecimento do fundo, a largura, a posição, os cantos, o efeito ao abrir e fechar e o tema (cores do Plasma ou claro/escuro manual). Aplica na hora e fica gravado.
 Esc fecha o painel de definições.
 
 Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app depois com
@@ -77,6 +77,8 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `radius` | cantos arredondados (quando não segue o KWin) |
 | `follow_corners` | `true` usa o raio do efeito Rounded Corners do KWin, se estiver ativo |
 | `blur` | desfoque do KWin por trás |
+| `animation` | efeito ao abrir e fechar: `"none"`, `"fade"`, `"scale"` ou `"slide"` |
+| `animation_speed` | velocidade do efeito: `"fast"`, `"normal"` ou `"slow"` (multiplicada pela velocidade das animações do Plasma) |
 | `max_results` | número máximo de apps |
 | `file_search` | pesquisar ficheiros no Baloo |
 | `suggest_new_apps` | sugerir as apps acabadas de instalar ao abrir |
@@ -105,8 +107,8 @@ mexer é preciso voltar a correr o `install.sh`.
 - Corre via XWayland, de propósito: é a forma de poder centrar a janela e pedir o desfoque ao KWin
   sem bibliotecas extra. As apps que lança voltam a usar Wayland normalmente.
 - O desfoque precisa do efeito "Desfocar" ligado (Definições → Gestão de janelas → Efeitos).
-- Os efeitos de fechar janelas do KWin (Desvanecer, Escala…) atuam no Searchlight. O de abrir não se vê:
-  a janela começa invisível e aparece toda de uma vez quando está pronta, para o desfoque nunca surgir antes da caixa.
+- Os efeitos de abrir e fechar são do próprio Searchlight (ver as definições), não do KWin: a janela começa e
+  acaba invisível para o KWin, para o desfoque nunca surgir antes da caixa e os efeitos não se somarem.
 - Enquanto o Searchlight está aberto, o menu global da janela anterior desaparece da barra de topo
   (o Plasma mostra o menu da janela ativa); volta ao fechar.
 - Se a janela abrir sem foco no teclado, baixa a "Prevenção de roubo de foco" para "Baixa" em

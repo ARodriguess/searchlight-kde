@@ -7,6 +7,16 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.5.0] — 2026-12-19
+### Added
+- Open and close effects, chosen in the settings: **None**, **Fade** (default), **Scale** and **Slide**, with
+  three speeds (fast, normal, slow). The background, the box and the blur move and fade together.
+  The Plasma animation speed also counts: with animations turned off in Plasma there is no effect.
+- The settings panel scrolls with the mouse wheel when it doesn't fit on the screen.
+### Changed
+- Searchlight draws its own closing effect, so KWin's closing effect is no longer visible on it.
+- When reopening right after closing, a late loss of focus no longer closes the window straight away.
+
 ## [1.4.4] — 2026-12-18
 ### Fixed
 - With a window open, opening still showed a black frame and then the blur on its own before the box

@@ -160,12 +160,18 @@ impl X11 {
     }
 
     /// Opacidade da janela inteira no KWin (conteúdo e desfoque juntos): 0 enquanto a janela
-    /// aparece e é posta no sítio, 1 quando já está tudo desenhado.
-    pub fn set_opacity(&mut self, visible: bool) {
+    /// aparece e é posta no sítio; os efeitos de abrir e fechar animam-na entre 0 e 1.
+    pub fn set_opacity(&mut self, opacity: f64) {
         let Some(win) = self.window() else { return };
-        let value: u32 = if visible { u32::MAX } else { 0 };
+        let value = (opacity.clamp(0.0, 1.0) * f64::from(u32::MAX)).round() as u32;
         let _ = self.conn.change_property32(PropMode::REPLACE, win, self.opacity_atom, AtomEnum::CARDINAL, &[value]);
-        let _ = self.conn.flush();
+        if value == 0 {
+            // esperar pelo servidor X: o Qt mostra/esconde a janela por outra ligação, e o KWin
+            // tem de saber que ela está invisível antes disso
+            let _ = self.conn.sync();
+        } else {
+            let _ = self.conn.flush();
+        }
     }
 
     pub fn clear(&mut self) {

@@ -43,6 +43,8 @@ pub fn defaults() -> Config {
         "radius": 18,               // raio dos cantos
         "follow_corners": true,     // usar o raio do efeito Rounded Corners do KWin, se estiver ativo
         "blur": true,               // desfoque do KWin por trás da caixa
+        "animation": "fade",        // efeito ao abrir e fechar: "none", "fade", "scale" ou "slide"
+        "animation_speed": "normal", // "fast", "normal" ou "slow"
         "file_search": true,        // usar o Baloo para ficheiros
         "suggest_new_apps": true,   // sugerir apps acabadas de instalar ao abrir
         "group_results": true,      // separar os resultados por tipo, com cabeçalhos

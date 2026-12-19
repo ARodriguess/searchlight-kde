@@ -59,7 +59,7 @@ To go back to KRunner: turn the option off in Searchlight and run
 
 ## Settings
 Click the **gear** on the right of the box (or type "settings") to change the language, the opacity,
-the background dimming, the width, the position, the corners and the theme (Plasma colours or manual light/dark).
+the background dimming, the width, the position, the corners, the open/close effect and the theme (Plasma colours or manual light/dark).
 Changes apply immediately and are saved. Esc closes the settings panel.
 
 Everything is stored in `~/.config/searchlight.json`; you can also edit it by hand (then restart the app with
@@ -77,6 +77,8 @@ Everything is stored in `~/.config/searchlight.json`; you can also edit it by ha
 | `radius` | rounded corners (when not following KWin) |
 | `follow_corners` | `true` uses the radius of KWin's Rounded Corners effect, if it is active |
 | `blur` | KWin blur behind the box |
+| `animation` | open and close effect: `"none"`, `"fade"`, `"scale"` or `"slide"` |
+| `animation_speed` | effect speed: `"fast"`, `"normal"` or `"slow"` (multiplied by the Plasma animation speed) |
 | `max_results` | maximum number of apps |
 | `file_search` | search files with Baloo |
 | `suggest_new_apps` | suggest newly installed apps when opening |
@@ -105,8 +107,8 @@ changing it you need to run `install.sh` again.
 - It runs through XWayland on purpose: that is how it can centre the window and ask KWin for blur
   without extra libraries. The apps it launches use Wayland as usual.
 - Blur needs the "Blur" effect turned on (System Settings → Window Management → Desktop Effects).
-- KWin's window closing effects (Fade, Scale…) apply to Searchlight. The opening effect isn't visible:
-  the window starts invisible and appears all at once when it is ready, so the blur never shows before the box.
+- The open and close effects are Searchlight's own (see the settings), not KWin's: the window starts and ends
+  invisible to KWin, so the blur never shows before the box and the effects don't add up.
 - While Searchlight is open, the global menu of the previous window disappears from the top panel
   (Plasma shows the menu of the active window); it comes back when Searchlight closes.
 - If the window opens without keyboard focus, set "Focus stealing prevention" to "Low" in

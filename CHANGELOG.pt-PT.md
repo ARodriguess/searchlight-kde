@@ -7,6 +7,16 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.5.0] — 2026-12-19
+### Adicionado
+- Efeitos ao abrir e fechar, à escolha nas definições: **Nenhum**, **Desvanecer** (por omissão), **Escala** e
+  **Deslizar**, com três velocidades (rápida, normal, lenta). O fundo, a caixa e o desfoque acompanham-se.
+  A velocidade das animações do Plasma também conta: com as animações desligadas no Plasma não há efeito.
+- O painel de definições desloca-se com a roda do rato quando não cabe no ecrã.
+### Alterado
+- O Searchlight desenha o seu próprio efeito de fecho, por isso o do KWin deixa de se ver nele.
+- Ao reabrir logo a seguir a fechar, um aviso atrasado de perda de foco já não fecha logo a janela.
+
 ## [1.4.4] — 2026-12-18
 ### Corrigido
 - Com uma janela aberta, ao abrir ainda aparecia um fotograma preto e depois o desfoque sozinho, antes da

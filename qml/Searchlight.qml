@@ -63,13 +63,70 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.Window
 
     function toggle() {
-        if (visible) { hide(); return }
+        if (visible && !closing) { dismiss(); return }
         openWith("")
     }
 
+    // ---- efeito ao abrir e fechar. `shown` vai de 0 (invisível) a 1 (aberta) e é a opacidade da janela
+    // inteira no KWin: fundo, caixa e desfoque desvanecem juntos (com a opacidade do QML o desfoque ficava
+    // de fora). A Escala e o Deslizar mexem também a caixa; o desfoque segue-a a cada fotograma.
+    readonly property string effect: ["none", "scale", "slide"].indexOf(cfg.animation) >= 0 ? cfg.animation : "fade"
+    // a velocidade das animações do Plasma também conta (200 ms é o valor normal do longDuration);
+    // com as animações desligadas no Plasma não há efeito
+    readonly property real plasmaSpeed: Kirigami.Units.longDuration <= 1 ? 0 : Kirigami.Units.longDuration / 200
+    readonly property int effectDuration: effect === "none" ? 0
+        : Math.round(({ fast: 100, slow: 250 }[cfg.animation_speed] || 150) * plasmaSpeed)
+    property real shown: 0
+    property bool closing: false
+    readonly property real boxScale: effect === "scale" ? 0.95 + 0.05 * shown : 1
+    readonly property real boxShift: effect === "slide" ? -24 * (1 - shown) : 0
+    onShownChanged: backend.setWindowOpacity(shown)
+    NumberAnimation {
+        id: effectAnim
+        target: win
+        property: "shown"
+        onFinished: win.effectDone()
+    }
+    function animateTo(value) {
+        effectAnim.stop()
+        // a meio do caminho (fechar enquanto abre, ou o contrário) demora só o que falta
+        const ms = Math.round(effectDuration * Math.abs(value - shown))
+        if (ms <= 0) { shown = value; effectDone(); return }
+        effectAnim.to = value
+        effectAnim.duration = ms
+        effectAnim.easing.type = value > 0 ? Easing.OutCubic : Easing.InQuad
+        effectAnim.start()
+    }
+    function effectDone() {
+        if (closing) finishClose()
+        else updateBlur()
+    }
+    // fechar com o efeito; a janela só é escondida no fim, já invisível, e por isso o efeito
+    // de fechar do KWin não se soma a este
+    function dismiss() {
+        if (!visible || closing) return
+        closing = true
+        revealFrames = 0
+        revealFallback.stop()
+        animateTo(0)
+    }
+    function finishClose() {
+        effectAnim.stop()
+        placeCheck.stop()
+        shown = 0
+        hide()
+        closing = false
+    }
+    function activate(i) { if (!closing) backend.activate(i) }
+
     // abre já com texto (usado quando se escreve no ambiente de trabalho)
     function openWith(text) {
+        if (closing) {
+            if (active) { closing = false; if (placed) animateTo(1) }   // volta atrás a partir de onde ia
+            else finishClose()                          // já perdeu o foco: abrir de novo
+        }
         if (!visible) {
+            shown = 0
             const s = screen
             // tamanho fixo (mínimo = máximo): o KWin maximiza as janelas do tamanho do ecrã, e uma
             // janela maximizada fica presa à área livre (abaixo do painel) até ser movida, o que fazia
@@ -82,16 +139,14 @@ Window {
             y = s.virtualY
             width = s.width
             height = s.height
-            // sem animação no QML: o desfoque é desenhado pelo KWin e não a acompanharia
-            // (aparecia antes da caixa). Fundo, caixa e desfoque surgem no mesmo fotograma.
             waitingFrame = true
             placed = false
             // invisível para o KWin até estar tudo pronto (posição, conteúdo e desfoque): sem isto
             // via-se um fotograma preto e o desfoque antes da caixa
-            backend.revealWindow(false)
+            backend.setWindowOpacity(0)
             backend.prepareWindow()
             show()
-            backend.revealWindow(false)     // na 1.ª abertura a janela X só existe depois de show()
+            backend.setWindowOpacity(0)     // na 1.ª abertura a janela X só existe depois de show()
             coverTries = 0
             // pedir já o ecrã inteiro: o KWin põe a janela na área livre (abaixo do painel)
             requestCover()
@@ -99,6 +154,7 @@ Window {
             placeCheck.restart()
             firstFrameFallback.restart()
         }
+        openedAt = Date.now()
         backend.refreshCorners()
         backend.refreshLanguage()
         settingsOpen = false
@@ -112,7 +168,15 @@ Window {
         input.forceActiveFocus()
     }
 
-    onActiveChanged: if (!active && visible) hide()
+    // fechar ao perder o foco. Ao reabrir logo a seguir a fechar, o aviso de perda de foco do fecho
+    // anterior pode chegar já com a janela aberta: nos primeiros instantes, confirmar antes de fechar
+    property double openedAt: 0
+    onActiveChanged: {
+        if (active) focusCheck.stop()
+        else if (Date.now() - openedAt < 400) focusCheck.restart()
+        else dismiss()
+    }
+    Timer { id: focusCheck; interval: 250; onTriggered: if (!win.active) win.dismiss() }
 
     // fechar a janela (Alt+F4) só a esconde; ao sair do Searchlight deixa fechar
     property bool quitting: false
@@ -166,6 +230,7 @@ Window {
             // o desfoque é desenhado pelo KWin logo que é pedido: pedi-lo só depois de o Qt
             // desenhar o conteúdo (agora visível), senão aparece antes do contorno da caixa
             updateBlur()
+            if (closing) return
             revealFrames = 3
             revealFallback.restart()
         }
@@ -178,10 +243,14 @@ Window {
         if (!force && --revealFrames > 0) return
         revealFrames = 0
         revealFallback.stop()
-        backend.revealWindow(true)
+        animateTo(1)
     }
     Timer { id: revealFallback; interval: 120; onTriggered: win.revealNow(true) }
-    onFrameSwapped: { firstFrame(); revealNow(false) }
+    onFrameSwapped: {
+        firstFrame()
+        revealNow(false)
+        if (effectAnim.running && (effect === "scale" || effect === "slide")) updateBlur()
+    }
     onXChanged: if (visible && !waitingFrame) Qt.callLater(coverScreen)
     onYChanged: {
         if (!placed) checkPlaced(false)     // o KWin acabou de mudar a janela de sítio
@@ -192,14 +261,14 @@ Window {
     onClosing: (close) => {
         if (quitting) return
         close.accepted = false
-        hide()
+        dismiss()
     }
 
     Backend { id: backend }
 
     Connections {
         target: backend
-        function onHideRequested() { win.hide() }
+        function onHideRequested() { win.dismiss() }
         function onSettingsRequested() { win.settingsOpen = true }
         function onToggleRequested() { win.toggle() }
         function onOpenRequested(text) { win.openWith(text) }
@@ -224,10 +293,13 @@ Window {
     // ---- desfoque do KWin por trás da caixa (pedido ao backend em píxeis do dispositivo)
     function updateBlur() {
         if (!visible || !placed) return
-        const d = Screen.devicePixelRatio
-        backend.updateBlur(Math.round(card.x * d), Math.round(card.y * d),
-                           Math.round(card.width * d), Math.round(card.height * d),
-                           Math.round(win.radius * d), !!cfg.blur)
+        const d = Screen.devicePixelRatio, k = boxScale
+        // a caixa como está desenhada neste momento do efeito (a escala é feita a partir do centro)
+        const cx = card.x + card.width * (1 - k) / 2
+        const cy = card.y + card.height * (1 - k) / 2 + boxShift
+        backend.updateBlur(Math.round(cx * d), Math.round(cy * d),
+                           Math.round(card.width * k * d), Math.round(card.height * k * d),
+                           Math.round(win.radius * k * d), !!cfg.blur)
     }
     onVisibleChanged: if (!visible) {
         // o desfoque fica gravado na janela: tirá-lo, para não aparecer sozinho na próxima abertura
@@ -251,7 +323,7 @@ Window {
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: win.hide()
+        onClicked: win.dismiss()
     }
 
     // ---------------------------------------------------------------- componentes
@@ -423,6 +495,8 @@ Window {
         x: Math.round(win.screen.virtualX + (win.screen.width - width) / 2 - win.x)
         y: Math.round(win.screen.virtualY + win.screen.height * cfg.top - win.y)
         height: column.implicitHeight
+        scale: win.boxScale
+        transform: Translate { y: win.boxShift }
         radius: win.radius
         color: win.alpha(win.cardBg, cfg.opacity)
         border.width: 1
@@ -486,9 +560,11 @@ Window {
                     }
 
                     Keys.onPressed: (e) => {
-                        if (e.key === Qt.Key_Escape) {
+                        if (win.closing) {
+                            e.accepted = true       // a desvanecer: não escrever nem abrir nada
+                        } else if (e.key === Qt.Key_Escape) {
                             if (win.settingsOpen) win.settingsOpen = false
-                            else win.hide()
+                            else win.dismiss()
                             e.accepted = true
                         } else if (win.settingsOpen) {
                             return
@@ -497,7 +573,7 @@ Window {
                         } else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) {
                             win.select(Math.max(list.currentIndex - 1, 0)); e.accepted = true
                         } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                            backend.activate(list.currentIndex); e.accepted = true
+                            win.activate(list.currentIndex); e.accepted = true
                         }
                     }
                 }
@@ -538,56 +614,75 @@ Window {
             }
 
             // ---- definições
-            Column {
-                id: settings
+            Flickable {
+                id: settingsView
                 visible: win.settingsOpen
-                width: parent.width - 44
-                x: 22
-                topPadding: 14
-                bottomPadding: 16
-                spacing: 10
+                width: parent.width
+                // em ecrãs baixos o painel não cabe todo: desloca-se com a roda do rato
+                height: Math.min(contentHeight, Math.max(200, win.screen.height * (1 - cfg.top) - 65 - 24))
+                contentHeight: settings.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: settings
+                    width: settingsView.width - 44
+                    x: 22
+                    topPadding: 14
+                    bottomPadding: 16
+                    spacing: 10
 
-                SlChoice {
-                    label: win.t("Idioma", "Language"); key: "language"; fallback: "system"
-                    choices: [["system", win.t("Sistema", "System")], ["pt", "Português"], ["en", "English"]]
-                }
-                SlSlider { label: win.t("Opacidade da caixa", "Box opacity"); key: "opacity"; from: 0.2; to: 1 }
-                SlSlider { label: win.t("Escurecer o fundo", "Dim the background"); key: "dim"; from: 0; to: 0.8 }
-                SlSlider {
-                    label: win.t("Largura", "Width"); key: "width"; from: 480; to: 1100; step: 10
-                    format: (v) => Math.round(v) + " px"
-                }
-                SlSlider { label: win.t("Distância ao topo", "Distance from the top"); key: "top"; from: 0.05; to: 0.5 }
-                SlSwitch {
-                    label: win.t("Usar os cantos do KWin", "Use the KWin corners") + " (" + backend.kwinRadius + " px)"; key: "follow_corners"
-                    visible: win.kwinCorners
-                }
-                SlSlider {
-                    label: win.t("Cantos arredondados", "Rounded corners"); key: "radius"; from: 0; to: 32; step: 1
-                    visible: !win.followCorners
-                    format: (v) => Math.round(v) + " px"
-                }
-                SlSwitch { label: win.t("Usar as cores do tema do Plasma", "Use the Plasma theme colours"); key: "follow_theme" }
-                SlSwitch { label: win.t("Tema escuro", "Dark theme"); key: "dark"; visible: !win.follow }
-                SlSwitch { label: win.t("Desfoque por trás da caixa", "Blur behind the box"); key: "blur" }
-                SlSwitch { label: win.t("Pesquisar ficheiros", "Search files"); key: "file_search" }
-                SlSwitch { label: win.t("Sugerir aplicações novas", "Suggest new applications"); key: "suggest_new_apps" }
-                SlSwitch { label: win.t("Separar os resultados por tipo", "Group results by type"); key: "group_results" }
-                SlSwitch { label: win.t("Substituir o KRunner", "Replace KRunner"); key: "replace_krunner" }
-                Text {
-                    width: parent.width
-                    visible: !!win.cfg.replace_krunner
-                    text: backend.status
-                    color: win.fgDim
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
-                }
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignRight
-                    text: "Searchlight " + backend.version
-                    color: win.fgDim
-                    font.pixelSize: 11
+                    SlChoice {
+                        label: win.t("Idioma", "Language"); key: "language"; fallback: "system"
+                        choices: [["system", win.t("Sistema", "System")], ["pt", "Português"], ["en", "English"]]
+                    }
+                    SlSlider { label: win.t("Opacidade da caixa", "Box opacity"); key: "opacity"; from: 0.2; to: 1 }
+                    SlSlider { label: win.t("Escurecer o fundo", "Dim the background"); key: "dim"; from: 0; to: 0.8 }
+                    SlSlider {
+                        label: win.t("Largura", "Width"); key: "width"; from: 480; to: 1100; step: 10
+                        format: (v) => Math.round(v) + " px"
+                    }
+                    SlSlider { label: win.t("Distância ao topo", "Distance from the top"); key: "top"; from: 0.05; to: 0.5 }
+                    SlSwitch {
+                        label: win.t("Usar os cantos do KWin", "Use the KWin corners") + " (" + backend.kwinRadius + " px)"; key: "follow_corners"
+                        visible: win.kwinCorners
+                    }
+                    SlSlider {
+                        label: win.t("Cantos arredondados", "Rounded corners"); key: "radius"; from: 0; to: 32; step: 1
+                        visible: !win.followCorners
+                        format: (v) => Math.round(v) + " px"
+                    }
+                    SlSwitch { label: win.t("Usar as cores do tema do Plasma", "Use the Plasma theme colours"); key: "follow_theme" }
+                    SlSwitch { label: win.t("Tema escuro", "Dark theme"); key: "dark"; visible: !win.follow }
+                    SlSwitch { label: win.t("Desfoque por trás da caixa", "Blur behind the box"); key: "blur" }
+                    SlChoice {
+                        label: win.t("Efeito ao abrir e fechar", "Open and close effect"); key: "animation"; fallback: "fade"
+                        choices: [["none", win.t("Nenhum", "None")], ["fade", win.t("Desvanecer", "Fade")],
+                                  ["scale", win.t("Escala", "Scale")], ["slide", win.t("Deslizar", "Slide")]]
+                    }
+                    SlChoice {
+                        label: win.t("Velocidade do efeito", "Effect speed"); key: "animation_speed"; fallback: "normal"
+                        visible: win.effect !== "none"
+                        choices: [["fast", win.t("Rápida", "Fast")], ["normal", "Normal"], ["slow", win.t("Lenta", "Slow")]]
+                    }
+                    SlSwitch { label: win.t("Pesquisar ficheiros", "Search files"); key: "file_search" }
+                    SlSwitch { label: win.t("Sugerir aplicações novas", "Suggest new applications"); key: "suggest_new_apps" }
+                    SlSwitch { label: win.t("Separar os resultados por tipo", "Group results by type"); key: "group_results" }
+                    SlSwitch { label: win.t("Substituir o KRunner", "Replace KRunner"); key: "replace_krunner" }
+                    Text {
+                        width: parent.width
+                        visible: !!win.cfg.replace_krunner
+                        text: backend.status
+                        color: win.fgDim
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignRight
+                        text: "Searchlight " + backend.version
+                        color: win.fgDim
+                        font.pixelSize: 11
+                    }
                 }
             }
 
@@ -688,7 +783,7 @@ Window {
                                 if (last !== null && (last.x !== p.x || last.y !== p.y))
                                     win.select(row.index)
                             }
-                            onClicked: backend.activate(row.index)
+                            onClicked: win.activate(row.index)
                         }
 
                         Kirigami.Icon {
