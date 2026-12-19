@@ -12,7 +12,7 @@ Versions follow MAJOR.MINOR.PATCH:
 - Open and close effects, chosen in the settings: **None**, **Fade** (default), **Scale** and **Slide**, with
   three speeds (fast, normal, slow). The background, the box and the blur move and fade together.
   The Plasma animation speed also counts: with animations turned off in Plasma there is no effect.
-- The settings panel scrolls with the mouse wheel when it doesn't fit on the screen.
+- The settings panel is now at most as tall as the results list, and scrolls (mouse wheel or scroll bar).
 ### Changed
 - Searchlight draws its own closing effect, so KWin's closing effect is no longer visible on it.
 - When reopening right after closing, a late loss of focus no longer closes the window straight away.

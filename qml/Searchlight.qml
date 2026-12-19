@@ -40,6 +40,8 @@ Window {
 
     readonly property int maxRows: cfg.max_visible_rows || 9
     readonly property int rowHeight: 52
+    // altura máxima da zona por baixo da pesquisa: a mesma para os resultados e para as definições
+    readonly property int maxPanelHeight: maxRows * rowHeight + 16
     property bool settingsOpen: false
     // última posição conhecida do rato (coordenadas da janela); null ao abrir.
     // Serve para distinguir "o rato mexeu-se" de "a lista mudou por baixo do rato parado".
@@ -450,6 +452,19 @@ Window {
         }
     }
 
+    // barra de deslocação com as cores do tema (resultados e definições)
+    component SlScrollBar: QQC.ScrollBar {
+        id: sb
+        width: 12
+        padding: 3
+        background: Item {}
+        contentItem: Rectangle {
+            implicitWidth: 6
+            radius: 3
+            color: win.alpha(win.fg, sb.pressed ? 0.55 : sb.hovered ? 0.42 : 0.25)
+        }
+    }
+
     component SlSwitch: Item {
         id: sw
         property string label
@@ -618,11 +633,16 @@ Window {
                 id: settingsView
                 visible: win.settingsOpen
                 width: parent.width
-                // em ecrãs baixos o painel não cabe todo: desloca-se com a roda do rato
-                height: Math.min(contentHeight, Math.max(200, win.screen.height * (1 - cfg.top) - 65 - 24))
+                // a mesma altura máxima da lista de resultados (menos, se o ecrã for baixo);
+                // o resto vê-se com a roda do rato ou a barra
+                height: Math.min(contentHeight, win.maxPanelHeight, Math.max(200, win.screen.height * (1 - cfg.top) - 65 - 24))
                 contentHeight: settings.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                onVisibleChanged: if (visible) contentY = 0
+                QQC.ScrollBar.vertical: SlScrollBar {
+                    policy: settingsView.contentHeight > settingsView.height + 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
+                }
                 Column {
                     id: settings
                     width: settingsView.width - 44
@@ -695,7 +715,7 @@ Window {
                 width: parent.width
                 // cresce com os resultados até max_visible_rows linhas; a partir daí desloca-se
                 height: visible && count > 0
-                        ? Math.min(contentHeight + topMargin + bottomMargin, win.maxRows * win.rowHeight + 16)
+                        ? Math.min(contentHeight + topMargin + bottomMargin, win.maxPanelHeight)
                         : 0
                 topMargin: 8
                 bottomMargin: 8
@@ -709,17 +729,9 @@ Window {
                     else positionViewAtIndex(currentIndex, ListView.Contain)
                 })
 
-                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                QQC.ScrollBar.vertical: SlScrollBar {
                     id: bar
                     policy: list.scrolls ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
-                    width: 12
-                    padding: 3
-                    background: Item {}
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: win.alpha(win.fg, bar.pressed ? 0.55 : bar.hovered ? 0.42 : 0.25)
-                    }
                 }
 
                 delegate: Item {

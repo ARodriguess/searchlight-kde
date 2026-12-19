@@ -12,7 +12,7 @@ Versões no formato MAJOR.MINOR.PATCH:
 - Efeitos ao abrir e fechar, à escolha nas definições: **Nenhum**, **Desvanecer** (por omissão), **Escala** e
   **Deslizar**, com três velocidades (rápida, normal, lenta). O fundo, a caixa e o desfoque acompanham-se.
   A velocidade das animações do Plasma também conta: com as animações desligadas no Plasma não há efeito.
-- O painel de definições desloca-se com a roda do rato quando não cabe no ecrã.
+- O painel de definições passa a ter no máximo a altura da lista de resultados e desloca-se (roda do rato ou barra).
 ### Alterado
 - O Searchlight desenha o seu próprio efeito de fecho, por isso o do KWin deixa de se ver nele.
 - Ao reabrir logo a seguir a fechar, um aviso atrasado de perda de foco já não fecha logo a janela.
