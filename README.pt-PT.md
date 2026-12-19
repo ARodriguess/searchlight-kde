@@ -12,7 +12,7 @@ a caixa usa o mesmo raio dos cantos das janelas (o Searchlight põe-se na lista 
 para ele não desenhar cantos à volta da janela de ecrã inteiro).
 
 A interface segue o idioma do Plasma: português, inglês, francês, alemão ou espanhol (inglês para qualquer outro).
-Nas definições também se pode fixar em português ou inglês.
+Nas definições também se pode fixar em inglês.
 
 ## Instalar
 ```
@@ -86,7 +86,7 @@ Tudo fica em `~/.config/searchlight.json`; à mão também dá (reinicia a app d
 | `group_results` | separar os resultados por tipo, com cabeçalhos |
 | `web_search` | URL do motor de pesquisa (`{}` = texto) |
 | `replace_krunner` | responder no lugar do KRunner (escrever no ambiente de trabalho) |
-| `language` | idioma da interface: `"system"` (o do Plasma; a única forma de ter francês, alemão ou espanhol), `"pt"` ou `"en"` |
+| `language` | idioma da interface: `"system"` (o do Plasma; inglês se não houver tradução) ou `"en"` (sempre inglês) |
 
 O aspeto está todo em `qml/Searchlight.qml`. Fica embutido no executável, por isso depois de
 mexer é preciso voltar a correr o `install.sh`.

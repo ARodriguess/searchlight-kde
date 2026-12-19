@@ -625,7 +625,7 @@ impl qobject::Backend {
     /// Com a opção "system", volta a ver o idioma do Plasma (chamado sempre que o Searchlight abre).
     pub fn refresh_language(self: Pin<&mut Self>) {
         let setting = config::get_str(&self.rust().cfg, "language");
-        if setting != "pt" && setting != "en" {
+        if setting != "en" {
             self.update_language();
         }
     }

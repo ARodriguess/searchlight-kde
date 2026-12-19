@@ -7,6 +7,11 @@ Versions follow MAJOR.MINOR.PATCH:
 - **PATCH** goes up with fixes;
 - **MAJOR** goes up with big changes (1.0.0 is the Rust rewrite).
 
+## [1.6.1] — 2026-12-19
+### Changed
+- The language setting now only offers **System** and **English**. Portuguese works like French, German and
+  Spanish: it is used when Plasma is in Portuguese. If Portuguese was selected, the setting becomes **System**.
+
 ## [1.6.0] — 2026-12-19
 ### Added
 - Interface in French, German and Spanish. They are used when the language is set to **System** and Plasma is

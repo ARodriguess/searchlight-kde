@@ -3,8 +3,8 @@
 //! Os textos estão em inglês no código e são a chave das traduções em `i18n/<idioma>.json`
 //! (embutidas no executável). Para juntar um idioma: criar o ficheiro e acrescentá-lo a `LANGS`.
 //!
-//! Opção `language`: "pt" ou "en" fixam um idioma; "system" (por omissão) segue o do Plasma, e é a
-//! única forma de ter francês, alemão ou espanhol. Outro idioma qualquer mostra a interface em inglês.
+//! Opção `language`: "en" fixa o inglês; "system" (por omissão) segue o idioma do Plasma, e é a única
+//! forma de ter os outros. Um idioma do sistema sem tradução mostra a interface em inglês.
 //! O idioma do sistema vem de `[Translations] LANGUAGE` no `plasma-localerc` (muda sem reiniciar
 //! a sessão) e, se não houver, das variáveis LANGUAGE, LC_ALL, LC_MESSAGES e LANG.
 
@@ -58,7 +58,7 @@ pub fn settings_words() -> &'static [&'static str] {
 
 fn resolve(setting: &str, system: impl FnOnce() -> String) -> usize {
     let wanted = match setting {
-        "pt" | "en" => setting.to_string(),
+        "en" => setting.to_string(),
         _ => system(),
     };
     // "pt_PT.UTF-8", "de-AT", "es@…" → só o idioma
@@ -119,8 +119,9 @@ mod tests {
         ] {
             assert_eq!(code("system", system), want, "{system}");
         }
-        // português e inglês escolhidos à mão ganham ao sistema; os outros só vêm do sistema
-        assert_eq!(code("pt", "de_DE"), "pt");
+        // só o inglês escolhido à mão ganha ao sistema; os outros só vêm do sistema
+        assert_eq!(code("pt", "de_DE"), "de");
+        assert_eq!(code("pt", "en_US"), "en");
         assert_eq!(code("en", "fr_FR"), "en");
         assert_eq!(code("fr", "en_US"), "en");
     }

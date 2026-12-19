@@ -50,7 +50,7 @@ pub fn defaults() -> Config {
         "group_results": true,      // separar os resultados por tipo, com cabeçalhos
         "web_search": "https://duckduckgo.com/?q={}",
         "replace_krunner": false,   // responder no lugar do KRunner
-        "language": "system"        // idioma da interface: "system" (o do Plasma), "pt" ou "en"
+        "language": "system"        // idioma da interface: "system" (o do Plasma) ou "en"
     });
     match v {
         Value::Object(m) => m,
@@ -67,6 +67,10 @@ pub fn load() -> Config {
         },
         Err(e) if e.kind() == ErrorKind::NotFound => save(&cfg),
         Err(e) => eprintln!("searchlight: não foi possível ler a config: {e}"),
+    }
+    // até à 1.6.0 também se podia fixar "pt"; agora só o inglês se fixa, o resto segue o sistema
+    if get_str(&cfg, "language") != "en" {
+        cfg.insert("language".into(), "system".into());
     }
     cfg
 }

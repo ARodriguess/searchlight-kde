@@ -658,7 +658,7 @@ Window {
 
                     SlChoice {
                         label: win.t("Language"); key: "language"; fallback: "system"
-                        choices: [["system", win.t("System")], ["pt", "Português"], ["en", "English"]]
+                        choices: [["system", win.t("System")], ["en", "English"]]
                     }
                     SlSlider { label: win.t("Box opacity"); key: "opacity"; from: 0.2; to: 1 }
                     SlSlider { label: win.t("Dim the background"); key: "dim"; from: 0; to: 0.8 }

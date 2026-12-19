@@ -7,6 +7,11 @@ Versões no formato MAJOR.MINOR.PATCH:
 - **PATCH** sobe com correções;
 - **MAJOR** sobe com mudanças grandes (a 1.0.0 é a reescrita em Rust).
 
+## [1.6.1] — 2026-12-19
+### Alterado
+- A opção de idioma passa a ter só **Sistema** e **English**. O português funciona como o francês, o alemão e o
+  espanhol: é usado quando o Plasma está em português. Quem tinha o português escolhido passa para **Sistema**.
+
 ## [1.6.0] — 2026-12-19
 ### Adicionado
 - Interface em francês, alemão e espanhol. São usados quando o idioma está em **Sistema** e o Plasma está num
